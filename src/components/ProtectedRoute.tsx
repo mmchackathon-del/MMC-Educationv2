@@ -1,14 +1,15 @@
 // Module imports and dependencies.
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { ShieldAlert } from 'lucide-react';
 import { APP_ENV } from '../config/env';
 import { useAuth } from '../hooks/useAuth';
 import { useLanguage } from '../hooks/useLanguage';
 import { useRouter } from '../hooks/useRouter';
 import { getAuthTranslations } from '../locales/auth';
+import { verifyCurrentUserIsSuperAdmin } from '../services/profile';
 import type { AppRole } from '../types';
 import { resolveProfileErrorFeedback } from '../utils/authIdentity';
-import { hasAnyRole } from '../utils/rbac';
+import { getRoleRedirectPath, hasAnyRole } from '../utils/rbac';
 import { AlertBanner } from './AlertBanner';
 import { AppLink } from './AppLink';
 import { Button } from './Button';
@@ -21,16 +22,23 @@ interface ProtectedRouteProps {
   children: ReactNode;
   allowedRoles?: readonly AppRole[];
   allowUnconfiguredPreview?: boolean;
+  requireActiveAccount?: boolean;
+  verifySuperAdminServer?: boolean;
+  redirectUnauthorized?: boolean;
 }
 
 /**
  * Route guard handling auth loading, profile loading/missing/error recovery,
- * unconfigured preview boundaries, disabled accounts, and role-based access control.
+ * unconfigured preview boundaries, disabled accounts, server superadmin checks,
+ * and role-based access control.
  */
 export function ProtectedRoute({
   children,
   allowedRoles,
   allowUnconfiguredPreview = false,
+  requireActiveAccount = false,
+  verifySuperAdminServer = false,
+  redirectUnauthorized = false,
 }: ProtectedRouteProps) {
   // Shared hooks for auth, language, router.
   const {
@@ -39,15 +47,106 @@ export function ProtectedRoute({
     profileSyncReason,
     profileError,
     profile,
+    session,
     identity,
     signOut,
     refreshProfile,
   } = useAuth();
   const { language } = useLanguage();
-  const { pathname, search } = useRouter();
+  const { pathname, search, navigate } = useRouter();
   const authT = getAuthTranslations(language);
 
-  if (status === 'loading' || (status === 'authenticated' && profileStatus === 'loading' && !profile)) {
+  const clientRoleAllowed =
+    !allowedRoles || (Boolean(profile) && hasAnyRole(profile!.primary_role, allowedRoles));
+  const accountActiveAllowed = !requireActiveAccount || profile?.account_status === 'active';
+  const shouldRunServerSuperAdminCheck =
+    verifySuperAdminServer &&
+    status === 'authenticated' &&
+    Boolean(profile) &&
+    clientRoleAllowed &&
+    accountActiveAllowed;
+
+  const verificationKey = shouldRunServerSuperAdminCheck
+    ? `${profile!.id}:${session?.access_token ?? ''}:${pathname}`
+    : '';
+  const [serverSuperAdminCheck, setServerSuperAdminCheck] = useState<{
+    key: string;
+    state: 'pending' | 'verified' | 'denied';
+  }>({ key: '', state: 'pending' });
+
+  useEffect(() => {
+    if (!shouldRunServerSuperAdminCheck || !verificationKey) {
+      return undefined;
+    }
+    let active = true;
+    setServerSuperAdminCheck({ key: verificationKey, state: 'pending' });
+
+    void verifyCurrentUserIsSuperAdmin().then((verified) => {
+      if (!active) {
+        return;
+      }
+      setServerSuperAdminCheck({
+        key: verificationKey,
+        state: verified ? 'verified' : 'denied',
+      });
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [shouldRunServerSuperAdminCheck, verificationKey]);
+
+  const isServerCheckPending =
+    shouldRunServerSuperAdminCheck &&
+    (serverSuperAdminCheck.key !== verificationKey || serverSuperAdminCheck.state === 'pending');
+  const isServerCheckDenied =
+    shouldRunServerSuperAdminCheck &&
+    serverSuperAdminCheck.key === verificationKey &&
+    serverSuperAdminCheck.state === 'denied';
+
+  const isWaitingAuth =
+    status === 'loading' || (status === 'authenticated' && profileStatus === 'loading' && !profile);
+
+  const isRoleOrStatusDenied =
+    status === 'authenticated' &&
+    Boolean(profile) &&
+    (!clientRoleAllowed || !accountActiveAllowed || isServerCheckDenied);
+
+  const unauthorizedRedirectTarget = (() => {
+    if (!redirectUnauthorized) {
+      return null;
+    }
+    if (status === 'unauthenticated' || status === 'error') {
+      const nextUrl = encodeURIComponent(`${pathname}${search}`);
+      return `/login?next=${nextUrl}`;
+    }
+    if (status === 'unconfigured' && !allowUnconfiguredPreview) {
+      return '/dashboard';
+    }
+    if (isRoleOrStatusDenied && profile) {
+      const candidate =
+        profile.account_status === 'active'
+          ? getRoleRedirectPath(profile.primary_role)
+          : '/dashboard/profile';
+      if (
+        candidate === pathname ||
+        candidate === '/dashboard/roles' ||
+        candidate === '/dashboard/architecture'
+      ) {
+        return '/dashboard/profile';
+      }
+      return candidate;
+    }
+    return null;
+  })();
+
+  useEffect(() => {
+    if (unauthorizedRedirectTarget && unauthorizedRedirectTarget !== pathname) {
+      navigate(unauthorizedRedirectTarget, { replace: true });
+    }
+  }, [unauthorizedRedirectTarget, pathname, navigate]);
+
+  if (isWaitingAuth || isServerCheckPending) {
     return (
       <SurfaceCard className="p-8 space-y-3" muted>
         <p className="text-sm font-medium text-[var(--color-text-secondary)]">
@@ -167,7 +266,7 @@ export function ProtectedRoute({
     );
   }
 
-  if (allowedRoles && profile && !hasAnyRole(profile.primary_role, allowedRoles)) {
+  if (isRoleOrStatusDenied) {
     return (
       <SurfaceCard className="max-w-xl space-y-5">
         <div className="flex items-start gap-3">

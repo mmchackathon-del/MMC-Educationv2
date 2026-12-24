@@ -1,14 +1,18 @@
 // Module imports and dependencies.
 import { AppLink, SectionHeading } from '../components';
 import { LearningSection } from '../features/landing/LandingSections';
+import { useAuth } from '../hooks/useAuth';
 import { useLanguage } from '../hooks/useLanguage';
+import { isVerifiedSuperAdmin } from '../utils/rbac';
 
 /**
  * Dedicated route view introducing the distraction-free learning platform blueprint.
  */
 export function LearningPage() {
-  // Shared hooks for language.
+  // Shared hooks for language, auth.
   const { t } = useLanguage();
+  const { status, profile } = useAuth();
+  const showArchitectureLink = status === 'authenticated' && isVerifiedSuperAdmin(profile);
 
   return (
     <>
@@ -21,12 +25,14 @@ export function LearningPage() {
             subtitle={t.learning.pageLead}
           />
           <div className="flex flex-wrap gap-3">
-            <AppLink
-              to="/dashboard/architecture"
-              className="inline-flex min-h-[44px] items-center justify-center rounded-[var(--radius-md)] bg-[var(--color-primary)] px-5 py-2.5 text-sm font-semibold text-[var(--color-primary-contrast)] hover:bg-[var(--color-primary-hover)] transition-colors"
-            >
-              {t.common.viewArchitecture}
-            </AppLink>
+            {showArchitectureLink ? (
+              <AppLink
+                to="/dashboard/architecture"
+                className="inline-flex min-h-[44px] items-center justify-center rounded-[var(--radius-md)] bg-[var(--color-primary)] px-5 py-2.5 text-sm font-semibold text-[var(--color-primary-contrast)] hover:bg-[var(--color-primary-hover)] transition-colors"
+              >
+                {t.common.viewArchitecture}
+              </AppLink>
+            ) : null}
             <AppLink
               to="/"
               className="inline-flex min-h-[44px] items-center justify-center rounded-[var(--radius-md)] border border-[var(--color-border-strong)] px-5 py-2.5 text-sm font-semibold text-[var(--color-text)] hover:bg-[var(--color-surface-muted)] transition-colors"

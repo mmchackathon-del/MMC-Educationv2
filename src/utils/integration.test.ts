@@ -278,3 +278,33 @@ test('verifies migration 0013, admin control guards, admission concurrency check
   assert.equal(commPage.includes('noticesError'), true);
   assert.equal(commPage.includes('conversationsError'), true);
 });
+
+// Verify: Phase 14 enforces superadmin-only Roles & Architecture access and read-only default Profile UX.
+test('verifies Phase 14 profile read-only/edit UX and superadmin-only Roles & Architecture guards', () => {
+  const m14 = fs.readFileSync(
+    path.join(ROOT, 'supabase/migrations/0014_phase14_superadmin_roles_rls.sql'),
+    'utf8'
+  );
+  assert.equal(m14.includes('roles_select_super_admin'), true);
+  assert.equal(m14.includes('permissions_select_super_admin'), true);
+  assert.equal(m14.includes('role_permissions_select_super_admin'), true);
+  assert.equal(m14.includes('public.current_user_is_super_admin()'), true);
+
+  const app = fs.readFileSync(path.join(ROOT, 'src/App.tsx'), 'utf8');
+  assert.equal(app.includes("allowedRoles={['super_admin']}"), true);
+  assert.equal(app.includes('verifySuperAdminServer'), true);
+  assert.equal(app.includes('redirectUnauthorized'), true);
+
+  const profilePage = fs.readFileSync(path.join(ROOT, 'src/pages/ProfilePage.tsx'), 'utf8');
+  assert.equal(profilePage.includes('authT.profile.editButton'), true);
+  assert.equal(profilePage.includes('authT.profile.cancelButton'), true);
+  assert.equal(profilePage.includes('applyUpdatedProfile'), true);
+  assert.equal(profilePage.includes('hasProfileFormChanges'), true);
+  assert.equal(profilePage.includes('authT.auth.emailPlaceholder'), false);
+  assert.equal(profilePage.includes('authT.profile.accountSectionTitle'), false);
+
+  const profileSvc = fs.readFileSync(path.join(ROOT, 'src/services/profile.ts'), 'utf8');
+  assert.equal(profileSvc.includes('verifyCurrentUserIsSuperAdmin'), true);
+  assert.equal(profileSvc.includes('activeUid !== userId'), true);
+});
+

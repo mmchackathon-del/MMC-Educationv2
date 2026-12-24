@@ -294,12 +294,26 @@ function AppRoutes() {
         );
       case '/dashboard/roles':
         return (
-          <ProtectedRoute allowUnconfiguredPreview>
+          <ProtectedRoute
+            allowedRoles={['super_admin']}
+            requireActiveAccount
+            verifySuperAdminServer
+            redirectUnauthorized
+          >
             <RolesPermissionsPage />
           </ProtectedRoute>
         );
       case '/dashboard/architecture':
-        return <ArchitecturePage />;
+        return (
+          <ProtectedRoute
+            allowedRoles={['super_admin']}
+            requireActiveAccount
+            verifySuperAdminServer
+            redirectUnauthorized
+          >
+            <ArchitecturePage />
+          </ProtectedRoute>
+        );
       case '/dashboard/settings':
         return <SettingsPage />;
       default:

@@ -240,3 +240,75 @@ export function canViewPlatformAuditLogs(role: AppRole): boolean {
   return hasAnyRole(role, ['super_admin', 'institution_admin', 'principal']);
 }
 
+/**
+ * Returns true strictly when a loaded database profile holds an active super_admin assignment.
+ */
+export function isVerifiedSuperAdmin(
+  profile: { primary_role?: AppRole | null; account_status?: AccountStatus | null } | null | undefined
+): boolean {
+  return Boolean(
+    profile && profile.primary_role === 'super_admin' && profile.account_status === 'active'
+  );
+}
+
+/**
+ * Evaluates whether a verified profile may view the Roles & Permissions dashboard.
+ */
+export function canViewRolesPermissions(
+  role: AppRole,
+  accountStatus: AccountStatus = 'active'
+): boolean {
+  return role === 'super_admin' && accountStatus === 'active';
+}
+
+/**
+ * Evaluates whether a verified profile may view the Architecture & Design System dashboard.
+ */
+export function canViewPlatformArchitecture(
+  role: AppRole,
+  accountStatus: AccountStatus = 'active'
+): boolean {
+  return role === 'super_admin' && accountStatus === 'active';
+}
+
+/**
+ * Filters dashboard sidebar/drawer navigation items strictly by authentication and RBAC permissions.
+ * Superadmin-only destinations (/dashboard/roles, /dashboard/architecture) are never exposed
+ * to non-superadmins, unverified/pending accounts, or unauthenticated visitors.
+ */
+export function getVisibleDashboardNavItems<T extends { path: string }>(
+  items: readonly T[],
+  options: {
+    isSignedIn: boolean;
+    profile: { primary_role: AppRole; account_status: AccountStatus } | null | undefined;
+    isPreviewMode?: boolean;
+  }
+): T[] {
+  const { isSignedIn, profile, isPreviewMode = false } = options;
+  const superAdmin = isSignedIn && isVerifiedSuperAdmin(profile);
+
+  return items.filter((item) => {
+    if (item.path === '/dashboard/roles' || item.path === '/dashboard/architecture') {
+      return superAdmin;
+    }
+    if (!isSignedIn || !profile) {
+      if (item.path === '/dashboard/users') {
+        return isPreviewMode;
+      }
+      if (item.path === '/dashboard/institutions' || item.path === '/dashboard/audit') {
+        return isPreviewMode;
+      }
+      return true;
+    }
+    if (item.path === '/dashboard/institutions') {
+      return canViewInstitutionsWorkspace(profile.primary_role);
+    }
+    if (item.path === '/dashboard/users') {
+      return canManageInstitutionUsers(profile.primary_role);
+    }
+    if (item.path === '/dashboard/audit') {
+      return canViewPlatformAuditLogs(profile.primary_role);
+    }
+    return true;
+  });
+}

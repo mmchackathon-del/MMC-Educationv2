@@ -181,7 +181,25 @@ export async function ensureOwnProfile(): Promise<{
 }
 
 /**
- * Updates only editable non-privileged profile fields owned by the specified user.
+ * Verifies with PostgreSQL whether the active authenticated user is a verified, active super_admin.
+ */
+export async function verifyCurrentUserIsSuperAdmin(): Promise<boolean> {
+  if (!supabase) {
+    return false;
+  }
+  try {
+    const { data, error } = await supabase.rpc('current_user_is_super_admin');
+    if (error) {
+      return false;
+    }
+    return data === true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Updates only editable non-privileged profile fields owned by the active authenticated user.
  */
 export async function updateOwnProfile(
   userId: string,
@@ -190,6 +208,12 @@ export async function updateOwnProfile(
   if (!supabase) {
     throw new Error('not_configured');
   }
+  const { data: sessionData } = await supabase.auth.getSession();
+  const activeUid = sessionData?.session?.user?.id;
+  if (!activeUid || activeUid !== userId) {
+    throw new Error('You may only update your own profile.');
+  }
+
   const { data, error } = await supabase
     .from('profiles')
     .update({
@@ -201,7 +225,7 @@ export async function updateOwnProfile(
       gender: payload.gender || null,
       bio: payload.bio ? payload.bio.trim() : null,
     })
-    .eq('id', userId)
+    .eq('id', activeUid)
     .select(PROFILE_COLUMNS)
     .single();
 

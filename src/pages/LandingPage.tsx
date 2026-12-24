@@ -13,8 +13,10 @@ import {
   LearningSection,
   ServicesOverviewSection,
 } from '../features/landing/LandingSections';
+import { useAuth } from '../hooks/useAuth';
 import { useLanguage } from '../hooks/useLanguage';
 import { useRouter } from '../hooks/useRouter';
+import { isVerifiedSuperAdmin } from '../utils/rbac';
 
 /**
  * Interface defining LandingPageProps.
@@ -30,6 +32,8 @@ export function LandingPage({ initialSectionId }: LandingPageProps) {
   // Shared hooks for language, router.
   const { t } = useLanguage();
   const { hash } = useRouter();
+  const { status, profile } = useAuth();
+  const showArchitectureLink = status === 'authenticated' && isVerifiedSuperAdmin(profile);
 
   // Scroll to an anchored section when landing directly on a hash or section route.
   useEffect(() => {
@@ -183,12 +187,14 @@ export function LandingPage({ initialSectionId }: LandingPageProps) {
                 subtitle={t.cta.subtitle}
               />
               <div className="flex flex-wrap gap-3">
-                <AppLink
-                  to="/dashboard/architecture"
-                  className="inline-flex min-h-[44px] items-center justify-center rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--color-surface)] px-5 py-2.5 text-sm font-semibold text-[var(--color-text)] hover:bg-[var(--color-surface-muted)] transition-colors"
-                >
-                  {t.common.viewArchitecture}
-                </AppLink>
+                {showArchitectureLink ? (
+                  <AppLink
+                    to="/dashboard/architecture"
+                    className="inline-flex min-h-[44px] items-center justify-center rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--color-surface)] px-5 py-2.5 text-sm font-semibold text-[var(--color-text)] hover:bg-[var(--color-surface-muted)] transition-colors"
+                  >
+                    {t.common.viewArchitecture}
+                  </AppLink>
+                ) : null}
                 <AppLink
                   to="/dashboard"
                   className="inline-flex min-h-[44px] items-center justify-center rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface-muted)] px-5 py-2.5 text-sm font-semibold text-[var(--color-text)] hover:bg-[var(--color-surface-hover)] transition-colors"

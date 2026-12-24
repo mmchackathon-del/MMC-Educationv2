@@ -10,6 +10,7 @@ import { useAuth } from '../hooks/useAuth';
 import { useLanguage } from '../hooks/useLanguage';
 import { useRouter } from '../hooks/useRouter';
 import { getAuthTranslations } from '../locales/auth';
+import { isVerifiedSuperAdmin } from '../utils/rbac';
 
 /**
  * Props contract for PublicLayout.
@@ -25,9 +26,10 @@ export function PublicLayout({ children }: PublicLayoutProps) {
   // Shared hooks for language, router, auth.
   const { language, t } = useLanguage();
   const { pathname, hash } = useRouter();
-  const { status } = useAuth();
+  const { status, profile } = useAuth();
   const authT = getAuthTranslations(language);
   const isSignedIn = status === 'authenticated';
+  const showArchitectureLink = isSignedIn && isVerifiedSuperAdmin(profile);
   // Component state for mobile menu open.
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -563,14 +565,16 @@ export function PublicLayout({ children }: PublicLayoutProps) {
                     {t.nav.dashboard}
                   </AppLink>
                 </li>
-                <li>
-                  <AppLink
-                    to="/dashboard/architecture"
-                    className="text-[var(--color-text-secondary)] hover:text-[var(--color-primary)] transition-colors"
-                  >
-                    {t.nav.architecture}
-                  </AppLink>
-                </li>
+                {showArchitectureLink ? (
+                  <li>
+                    <AppLink
+                      to="/dashboard/architecture"
+                      className="text-[var(--color-text-secondary)] hover:text-[var(--color-primary)] transition-colors"
+                    >
+                      {t.nav.architecture}
+                    </AppLink>
+                  </li>
+                ) : null}
                 <li>
                   <AppLink
                     to="/dashboard/institutions"

@@ -1,6 +1,6 @@
 // Module imports and dependencies.
-import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { CheckCircle2, Clock, RefreshCw, User as UserIcon } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { CheckCircle2, Clock, Pencil, RefreshCw, User as UserIcon } from 'lucide-react';
 import {
   AlertBanner,
   Button,
@@ -17,11 +17,12 @@ import { updateOwnProfile } from '../services/profile';
 import type { ProfileUpdatePayload } from '../types';
 import { resolveProfileErrorFeedback } from '../utils/authIdentity';
 import { validateProfileUpdate } from '../utils/authValidation';
+import { hasProfileFormChanges, profileToFormPayload } from '../utils/profileView';
 import { getRoleLabel } from '../utils/rbac';
 
 /**
  * Authenticated profile management view displaying verified Supabase Auth identity
- * alongside editable non-privileged database profile attributes.
+ * alongside a read-only personal details summary and toggleable edit form.
  */
 export function ProfilePage() {
   // Shared hooks for language, auth.
@@ -38,21 +39,21 @@ export function ProfilePage() {
     linkedStudents,
     emailVerified,
     refreshProfile,
+    applyUpdatedProfile,
     signOut,
     configured,
   } = useAuth();
   const authT = getAuthTranslations(language);
 
-  // Component state for form.
-  const [form, setForm] = useState<ProfileUpdatePayload>({
-    full_name: '',
-    phone: '',
-    avatar_url: '',
-    address: '',
-    date_of_birth: '',
-    gender: null,
-    bio: '',
-  });
+  const savedFormValues = useMemo(
+    () => profileToFormPayload(profile, identity),
+    [profile, identity]
+  );
+
+  // Component state for form & edit disclosure.
+  const [form, setForm] = useState<ProfileUpdatePayload>(savedFormValues);
+  const [isEditing, setIsEditing] = useState(false);
+  const [confirmDiscardOpen, setConfirmDiscardOpen] = useState(false);
   // Component state for errors, saving, syncing, feedback.
   const [errors, setErrors] = useState<Partial<Record<keyof ProfileUpdatePayload, string>>>({});
   const [saving, setSaving] = useState(false);
@@ -61,42 +62,95 @@ export function ProfilePage() {
   const syncedUidRef = useRef<string | null>(null);
   const isDirtyRef = useRef(false);
 
+  const hasUnsavedChanges = useMemo(
+    () => isEditing && hasProfileFormChanges(savedFormValues, form),
+    [isEditing, savedFormValues, form]
+  );
+
   // Synchronize form fields from DB profile (or verified Google identity while loading/missing)
   // without clobbering unsaved user edits during background auth refreshes.
   useEffect(() => {
     if (profile) {
       const uidChanged = syncedUidRef.current !== profile.id;
-      if (uidChanged || !isDirtyRef.current) {
+      if (uidChanged) {
         syncedUidRef.current = profile.id;
         isDirtyRef.current = false;
-        setForm({
-          full_name: profile.full_name || identity?.fullName || '',
-          phone: profile.phone ?? '',
-          avatar_url: profile.avatar_url ?? identity?.avatarUrl ?? '',
-          address: profile.address ?? '',
-          date_of_birth: profile.date_of_birth ?? '',
-          gender: profile.gender ?? null,
-          bio: profile.bio ?? '',
-        });
+        setIsEditing(false);
+        setConfirmDiscardOpen(false);
+        setErrors({});
+        setForm(savedFormValues);
+        return;
+      }
+      if (!isDirtyRef.current && !isEditing) {
+        setForm(savedFormValues);
       }
       return;
     }
 
     if (user && !isDirtyRef.current) {
-      setForm((prev) => ({
-        ...prev,
-        full_name: prev.full_name || identity?.fullName || '',
-        avatar_url: prev.avatar_url || identity?.avatarUrl || '',
-      }));
+      setForm(savedFormValues);
     }
-  }, [profile, user, identity?.fullName, identity?.avatarUrl]);
+  }, [profile, user, savedFormValues, isEditing]);
+
+  // Warn before unloading browser tab when unsaved profile edits are open.
+  useEffect(() => {
+    if (!hasUnsavedChanges || saving) {
+      return undefined;
+    }
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => {
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+    };
+  }, [hasUnsavedChanges, saving]);
 
   const updateFormField = <K extends keyof ProfileUpdatePayload>(
     key: K,
     value: ProfileUpdatePayload[K]
   ) => {
     isDirtyRef.current = true;
+    setConfirmDiscardOpen(false);
     setForm((prev) => ({ ...prev, [key]: value }));
+  };
+
+  const handleStartEditing = () => {
+    if (!configured || !profile) {
+      return;
+    }
+    setFeedback(null);
+    setErrors({});
+    setConfirmDiscardOpen(false);
+    isDirtyRef.current = false;
+    setForm(savedFormValues);
+    setIsEditing(true);
+    window.requestAnimationFrame(() => {
+      document.getElementById('profile-name')?.focus();
+    });
+  };
+
+  const closeWithoutSaving = () => {
+    isDirtyRef.current = false;
+    setForm(savedFormValues);
+    setErrors({});
+    setConfirmDiscardOpen(false);
+    setIsEditing(false);
+    window.requestAnimationFrame(() => {
+      document.getElementById('profile-edit-button')?.focus();
+    });
+  };
+
+  const handleCancelClick = () => {
+    if (saving) {
+      return;
+    }
+    if (hasUnsavedChanges) {
+      setConfirmDiscardOpen(true);
+      return;
+    }
+    closeWithoutSaving();
   };
 
   const handleSyncOrRetry = async () => {
@@ -115,16 +169,23 @@ export function ProfilePage() {
     setFeedback(null);
     const nextErrors = validateProfileUpdate(form);
     setErrors(nextErrors);
-    if (Object.keys(nextErrors).length > 0 || !profile) {
+    if (Object.keys(nextErrors).length > 0 || !profile || !user || user.id !== profile.id) {
       return;
     }
 
     setSaving(true);
     try {
-      await updateOwnProfile(profile.id, form);
+      const updated = await updateOwnProfile(profile.id, form);
       isDirtyRef.current = false;
-      await refreshProfile();
+      setConfirmDiscardOpen(false);
+      setErrors({});
+      applyUpdatedProfile(updated);
+      setForm(profileToFormPayload(updated, identity));
+      setIsEditing(false);
       setFeedback({ tone: 'success', text: authT.profile.savedSuccess });
+      window.requestAnimationFrame(() => {
+        document.getElementById('profile-edit-button')?.focus();
+      });
     } catch {
       setFeedback({ tone: 'error', text: authT.profile.saveError });
     } finally {
@@ -144,6 +205,10 @@ export function ProfilePage() {
   const displayEmail =
     identity?.email || (configured ? '—' : authT.auth.unconfiguredTitle);
   const displayAvatar = identity?.avatarUrl ?? null;
+
+  const savedGenderLabel = profile?.gender
+    ? authT.profile.genderOptions[profile.gender]
+    : authT.profile.genderOptions.unspecified;
 
   return (
     <div className="space-y-8">
@@ -280,102 +345,236 @@ export function ProfilePage() {
         <AlertBanner tone="warning">{authT.profile.membershipInactiveNotice}</AlertBanner>
       ) : null}
 
-      {/* Editable personal details form */}
+      {/* Personal information: clean read-only view by default with Edit Profile toggle */}
       <SurfaceCard className="space-y-5">
-        <h2 className="text-lg font-bold text-[var(--color-text)]">
-          {authT.profile.editableSectionTitle}
-        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-border)] pb-4">
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
+            <h2 className="text-lg font-bold text-[var(--color-text)]">
+              {authT.profile.editableSectionTitle}
+            </h2>
+            {hasUnsavedChanges ? (
+              <span className="text-xs font-medium text-[var(--color-warning)]">
+                · {authT.profile.unsavedBadge}
+              </span>
+            ) : null}
+          </div>
+
+          {!isEditing && profile ? (
+            <Button
+              id="profile-edit-button"
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={!configured || !profile}
+              onClick={handleStartEditing}
+              aria-expanded={false}
+              aria-controls="profile-personal-form"
+            >
+              <Pencil className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{authT.profile.editButton}</span>
+            </Button>
+          ) : null}
+        </div>
 
         {feedback ? (
           <AlertBanner tone={feedback.tone}>{feedback.text}</AlertBanner>
         ) : null}
 
-        <form onSubmit={handleSubmit} noValidate className="space-y-4">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <TextInput
-              id="profile-name"
-              label={authT.profile.fullNameLabel}
-              value={form.full_name}
-              onChange={(e) => updateFormField('full_name', e.target.value)}
-              error={getFieldError('full_name')}
-              disabled={!configured || !profile}
-              required
-            />
-            <TextInput
-              id="profile-phone"
-              type="tel"
-              label={authT.profile.phoneLabel}
-              value={form.phone ?? ''}
-              onChange={(e) => updateFormField('phone', e.target.value)}
-              error={getFieldError('phone')}
-              disabled={!configured || !profile}
-            />
-          </div>
+        {isEditing ? (
+          <form
+            id="profile-personal-form"
+            onSubmit={handleSubmit}
+            noValidate
+            className="space-y-4"
+          >
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <TextInput
+                id="profile-name"
+                label={authT.profile.fullNameLabel}
+                value={form.full_name}
+                onChange={(e) => updateFormField('full_name', e.target.value)}
+                error={getFieldError('full_name')}
+                disabled={!configured || !profile || saving}
+                required
+              />
+              <TextInput
+                id="profile-phone"
+                type="tel"
+                label={authT.profile.phoneLabel}
+                value={form.phone ?? ''}
+                onChange={(e) => updateFormField('phone', e.target.value)}
+                error={getFieldError('phone')}
+                disabled={!configured || !profile || saving}
+              />
+            </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <TextInput
-              id="profile-dob"
-              type="date"
-              label={authT.profile.dobLabel}
-              value={form.date_of_birth ?? ''}
-              onChange={(e) => updateFormField('date_of_birth', e.target.value)}
-              error={getFieldError('date_of_birth')}
-              disabled={!configured || !profile}
-            />
-            <SelectInput
-              id="profile-gender"
-              label={authT.profile.genderLabel}
-              value={form.gender ?? ''}
-              onChange={(e) =>
-                updateFormField('gender', (e.target.value || null) as ProfileUpdatePayload['gender'])
-              }
-              disabled={!configured || !profile}
-              options={[
-                { value: '', label: authT.profile.genderOptions.unspecified },
-                { value: 'female', label: authT.profile.genderOptions.female },
-                { value: 'male', label: authT.profile.genderOptions.male },
-                { value: 'other', label: authT.profile.genderOptions.other },
-                { value: 'prefer_not_to_say', label: authT.profile.genderOptions.prefer_not_to_say },
-              ]}
-            />
-          </div>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <TextInput
+                id="profile-dob"
+                type="date"
+                label={authT.profile.dobLabel}
+                value={form.date_of_birth ?? ''}
+                onChange={(e) => updateFormField('date_of_birth', e.target.value)}
+                error={getFieldError('date_of_birth')}
+                disabled={!configured || !profile || saving}
+              />
+              <SelectInput
+                id="profile-gender"
+                label={authT.profile.genderLabel}
+                value={form.gender ?? ''}
+                onChange={(e) =>
+                  updateFormField(
+                    'gender',
+                    (e.target.value || null) as ProfileUpdatePayload['gender']
+                  )
+                }
+                disabled={!configured || !profile || saving}
+                options={[
+                  { value: '', label: authT.profile.genderOptions.unspecified },
+                  { value: 'female', label: authT.profile.genderOptions.female },
+                  { value: 'male', label: authT.profile.genderOptions.male },
+                  { value: 'other', label: authT.profile.genderOptions.other },
+                  { value: 'prefer_not_to_say', label: authT.profile.genderOptions.prefer_not_to_say },
+                ]}
+              />
+            </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <TextInput
-              id="profile-address"
-              label={authT.profile.addressLabel}
-              value={form.address ?? ''}
-              onChange={(e) => updateFormField('address', e.target.value)}
-              disabled={!configured || !profile}
-            />
-            <TextInput
-              id="profile-avatar"
-              type="url"
-              label={authT.profile.avatarUrlLabel}
-              helperText={authT.profile.avatarHelper}
-              value={form.avatar_url ?? ''}
-              onChange={(e) => updateFormField('avatar_url', e.target.value)}
-              error={getFieldError('avatar_url')}
-              disabled={!configured || !profile}
-            />
-          </div>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <TextInput
+                id="profile-address"
+                label={authT.profile.addressLabel}
+                value={form.address ?? ''}
+                onChange={(e) => updateFormField('address', e.target.value)}
+                disabled={!configured || !profile || saving}
+              />
+              <TextInput
+                id="profile-avatar"
+                type="url"
+                label={authT.profile.avatarUrlLabel}
+                helperText={authT.profile.avatarHelper}
+                value={form.avatar_url ?? ''}
+                onChange={(e) => updateFormField('avatar_url', e.target.value)}
+                error={getFieldError('avatar_url')}
+                disabled={!configured || !profile || saving}
+              />
+            </div>
 
-          <TextAreaInput
-            id="profile-bio"
-            label={authT.profile.bioLabel}
-            value={form.bio ?? ''}
-            onChange={(e) => updateFormField('bio', e.target.value)}
-            error={getFieldError('bio')}
-            disabled={!configured || !profile}
-            rows={3}
-          />
+            <TextAreaInput
+              id="profile-bio"
+              label={authT.profile.bioLabel}
+              value={form.bio ?? ''}
+              onChange={(e) => updateFormField('bio', e.target.value)}
+              error={getFieldError('bio')}
+              disabled={!configured || !profile || saving}
+              rows={3}
+            />
 
-          <div className="pt-2">
-            <Button type="submit" disabled={!configured || !profile || saving}>
-              {saving ? authT.profile.saving : authT.profile.saveButton}
-            </Button>
-          </div>
-        </form>
+            {confirmDiscardOpen ? (
+              <AlertBanner tone="warning" title={authT.profile.unsavedTitle}>
+                <div className="space-y-3">
+                  <p>{authT.profile.unsavedBody}</p>
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setConfirmDiscardOpen(false)}
+                    >
+                      {authT.profile.keepEditingButton}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="primary"
+                      size="sm"
+                      onClick={closeWithoutSaving}
+                    >
+                      {authT.profile.discardChangesButton}
+                    </Button>
+                  </div>
+                </div>
+              </AlertBanner>
+            ) : null}
+
+            <div className="flex flex-wrap items-center gap-3 pt-2">
+              <Button type="submit" disabled={!configured || !profile || saving}>
+                {saving ? authT.profile.saving : authT.profile.saveButton}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={saving}
+                onClick={handleCancelClick}
+              >
+                {authT.profile.cancelButton}
+              </Button>
+            </div>
+          </form>
+        ) : (
+          <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 text-sm">
+            <div className="min-w-0">
+              <dt className="text-xs text-[var(--color-text-muted)]">
+                {authT.profile.fullNameLabel}
+              </dt>
+              <dd className="mt-0.5 font-semibold text-[var(--color-text)] break-words">
+                {profile?.full_name?.trim() || displayName}
+              </dd>
+            </div>
+
+            <div className="min-w-0">
+              <dt className="text-xs text-[var(--color-text-muted)]">
+                {authT.profile.phoneLabel}
+              </dt>
+              <dd className="mt-0.5 font-medium text-[var(--color-text)] break-words">
+                {profile?.phone?.trim() || authT.profile.notProvided}
+              </dd>
+            </div>
+
+            <div className="min-w-0">
+              <dt className="text-xs text-[var(--color-text-muted)]">
+                {authT.profile.dobLabel}
+              </dt>
+              <dd className="mt-0.5 font-medium text-[var(--color-text)]">
+                {profile?.date_of_birth?.trim() || authT.profile.notProvided}
+              </dd>
+            </div>
+
+            <div className="min-w-0">
+              <dt className="text-xs text-[var(--color-text-muted)]">
+                {authT.profile.genderLabel}
+              </dt>
+              <dd className="mt-0.5 font-medium text-[var(--color-text)]">
+                {savedGenderLabel}
+              </dd>
+            </div>
+
+            <div className="min-w-0">
+              <dt className="text-xs text-[var(--color-text-muted)]">
+                {authT.profile.addressLabel}
+              </dt>
+              <dd className="mt-0.5 font-medium text-[var(--color-text)] break-words">
+                {profile?.address?.trim() || authT.profile.notProvided}
+              </dd>
+            </div>
+
+            <div className="min-w-0">
+              <dt className="text-xs text-[var(--color-text-muted)]">
+                {authT.profile.avatarUrlLabel}
+              </dt>
+              <dd className="mt-0.5 font-medium text-[var(--color-text)] break-all">
+                {profile?.avatar_url?.trim() || displayAvatar || authT.profile.notProvided}
+              </dd>
+            </div>
+
+            <div className="min-w-0 sm:col-span-2 lg:col-span-3">
+              <dt className="text-xs text-[var(--color-text-muted)]">
+                {authT.profile.bioLabel}
+              </dt>
+              <dd className="mt-0.5 font-medium text-[var(--color-text)] whitespace-pre-line break-words">
+                {profile?.bio?.trim() || authT.profile.notProvided}
+              </dd>
+            </div>
+          </dl>
+        )}
       </SurfaceCard>
 
       {/* Institution membership details adapting to Student / Teacher / Admin attributes */}

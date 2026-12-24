@@ -156,6 +156,14 @@ export interface AuthTranslations {
       prefer_not_to_say: string;
     };
     bioLabel: string;
+    editButton: string;
+    cancelButton: string;
+    notProvided: string;
+    unsavedBadge: string;
+    unsavedTitle: string;
+    unsavedBody: string;
+    keepEditingButton: string;
+    discardChangesButton: string;
     saveButton: string;
     saving: string;
     savedSuccess: string;
@@ -444,6 +452,14 @@ const authEn: AuthTranslations = {
       prefer_not_to_say: 'Prefer not to say',
     },
     bioLabel: 'Short bio or notes',
+    editButton: 'Edit Profile',
+    cancelButton: 'Cancel',
+    notProvided: 'Not provided',
+    unsavedBadge: 'Unsaved changes',
+    unsavedTitle: 'Discard unsaved changes?',
+    unsavedBody: 'You have unsaved changes in your personal information. Closing now will discard them.',
+    keepEditingButton: 'Keep Editing',
+    discardChangesButton: 'Discard Changes',
     saveButton: 'Save Profile',
     saving: 'Saving changes...',
     savedSuccess: 'Profile details updated successfully.',
@@ -735,6 +751,14 @@ const authNe: AuthTranslations = {
       prefer_not_to_say: 'बताउन नचाहने',
     },
     bioLabel: 'संक्षिप्त परिचय',
+    editButton: 'प्रोफाइल सम्पादन गर्नुहोस्',
+    cancelButton: 'रद्द गर्नुहोस्',
+    notProvided: 'उल्लेख गरिएको छैन',
+    unsavedBadge: 'सुरक्षित नगरिएका परिवर्तन',
+    unsavedTitle: 'सुरक्षित नगरिएका परिवर्तन हटाउने?',
+    unsavedBody: 'तपाईंले व्यक्तिगत विवरणमा गरेका परिवर्तनहरू सुरक्षित भएका छैनन्। अहिले बन्द गर्दा ती परिवर्तनहरू हट्नेछन्।',
+    keepEditingButton: 'सम्पादन जारी राख्नुहोस्',
+    discardChangesButton: 'परिवर्तन हटाउनुहोस्',
     saveButton: 'प्रोफाइल सुरक्षित गर्नुहोस्',
     saving: 'सुरक्षित हुँदैछ...',
     savedSuccess: 'प्रोफाइल विवरण सफलतापूर्वक अद्यावधिक भयो।',

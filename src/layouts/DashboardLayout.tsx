@@ -27,6 +27,7 @@ import {
 import { GlobalSearchModal, InstitutionSwitcher } from '../components/dashboard';
 import { NotificationBell } from '../features/communication';
 import { DASHBOARD_NAV_ITEMS } from '../config/navigation';
+import { APP_ENV } from '../config/env';
 import { useAuth } from '../hooks/useAuth';
 import { useLanguage } from '../hooks/useLanguage';
 import { useRouter } from '../hooks/useRouter';
@@ -34,10 +35,8 @@ import { getAuthTranslations } from '../locales/auth';
 import { getWorkspaceTranslations } from '../locales/workspace';
 import { getInitials } from '../utils/dashboardMetrics';
 import {
-  canManageInstitutionUsers,
-  canViewInstitutionsWorkspace,
-  canViewPlatformAuditLogs,
   getRoleLabel,
+  getVisibleDashboardNavItems,
 } from '../utils/rbac';
 
 /**
@@ -85,20 +84,10 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
   const sidebarToggleRef = useRef<HTMLButtonElement | null>(null);
   const sidebarCloseRef = useRef<HTMLButtonElement | null>(null);
   const isSignedIn = status === 'authenticated';
-  const visibleNavItems = DASHBOARD_NAV_ITEMS.filter((item) => {
-    if (!isSignedIn || !profile) {
-      return true;
-    }
-    if (item.path === '/dashboard/institutions') {
-      return canViewInstitutionsWorkspace(profile.primary_role);
-    }
-    if (item.path === '/dashboard/users') {
-      return canManageInstitutionUsers(profile.primary_role);
-    }
-    if (item.path === '/dashboard/audit') {
-      return canViewPlatformAuditLogs(profile.primary_role);
-    }
-    return true;
+  const visibleNavItems = getVisibleDashboardNavItems(DASHBOARD_NAV_ITEMS, {
+    isSignedIn,
+    profile,
+    isPreviewMode: APP_ENV.allowDemoMode && status === 'unconfigured',
   });
 
   // Async handler for handle sign out.

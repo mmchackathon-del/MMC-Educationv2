@@ -52,6 +52,7 @@ interface AuthContextValue {
   linkedStudents: StudentParentLink[];
   emailVerified: boolean;
   refreshProfile: (userIdOverride?: string) => Promise<UserProfile | null>;
+  applyUpdatedProfile: (nextProfile: UserProfile) => void;
   signOut: () => Promise<void>;
 }
 
@@ -362,6 +363,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [loadUserContext]
   );
 
+  // Updates local profile state immediately after an ownership-verified DB mutation without redundant queries.
+  const applyUpdatedProfile = useCallback((nextProfile: UserProfile) => {
+    const activeUid = sessionRef.current?.user?.id;
+    if (!activeUid || nextProfile.id !== activeUid) {
+      return;
+    }
+    profileRef.current = nextProfile;
+    lastFetchedUid.current = nextProfile.id;
+    setProfile(nextProfile);
+    setProfileStatus('ready');
+    setProfileError(null);
+    setProfileSyncReason(undefined);
+    if (!isAccountAccessible(nextProfile.account_status)) {
+      setStatus('disabled');
+    } else {
+      setStatus('authenticated');
+    }
+  }, []);
+
   // Memoized callback for sign out.
   const signOut = useCallback(async () => {
     await signOutCurrentUser();
@@ -393,6 +413,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       linkedStudents,
       emailVerified: Boolean(activeUser?.email_confirmed_at),
       refreshProfile,
+      applyUpdatedProfile,
       signOut,
     }),
     [
@@ -407,6 +428,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       memberships,
       linkedStudents,
       refreshProfile,
+      applyUpdatedProfile,
       signOut,
     ]
   );

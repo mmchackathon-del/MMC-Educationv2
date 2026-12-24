@@ -47,7 +47,6 @@ export const ROLE_DEFINITIONS: Record<AppRole, RoleDefinition> = {
       'profile:read_self',
       'profile:update_self',
       'academics:manage',
-      'roles:read',
     ],
   },
   principal: {
@@ -66,7 +65,6 @@ export const ROLE_DEFINITIONS: Record<AppRole, RoleDefinition> = {
       'profile:read_self',
       'profile:update_self',
       'academics:manage',
-      'roles:read',
     ],
   },
   teacher: {
@@ -82,7 +80,6 @@ export const ROLE_DEFINITIONS: Record<AppRole, RoleDefinition> = {
       'profile:read_self',
       'profile:update_self',
       'academics:manage',
-      'roles:read',
     ],
   },
   academic_staff: {
@@ -98,7 +95,6 @@ export const ROLE_DEFINITIONS: Record<AppRole, RoleDefinition> = {
       'profile:read_self',
       'profile:update_self',
       'academics:manage',
-      'roles:read',
     ],
   },
   accountant: {
@@ -114,7 +110,6 @@ export const ROLE_DEFINITIONS: Record<AppRole, RoleDefinition> = {
       'profile:read_self',
       'profile:update_self',
       'finance:manage',
-      'roles:read',
     ],
   },
   parent: {
@@ -130,7 +125,6 @@ export const ROLE_DEFINITIONS: Record<AppRole, RoleDefinition> = {
       'profile:read_self',
       'profile:update_self',
       'students:read_linked',
-      'roles:read',
     ],
   },
   student: {
@@ -145,7 +139,6 @@ export const ROLE_DEFINITIONS: Record<AppRole, RoleDefinition> = {
       'institutions:read',
       'profile:read_self',
       'profile:update_self',
-      'roles:read',
     ],
   },
 };

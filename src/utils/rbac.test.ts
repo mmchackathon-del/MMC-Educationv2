@@ -93,3 +93,70 @@ test('validates account accessibility and safe post-login redirects', () => {
   assert.equal(canPublishNotices('teacher'), true);
   assert.equal(canPublishNotices('student'), false);
 });
+
+import {
+  canViewPlatformArchitecture,
+  canViewRolesPermissions,
+  getVisibleDashboardNavItems,
+  isVerifiedSuperAdmin,
+} from './rbac';
+
+test('enforces super_admin-only access for Roles & Permissions and Architecture navigation', () => {
+  assert.equal(hasPermission('super_admin', 'roles:read'), true);
+  assert.equal(hasPermission('institution_admin', 'roles:read'), false);
+  assert.equal(hasPermission('principal', 'roles:read'), false);
+  assert.equal(hasPermission('student', 'roles:read'), false);
+
+  assert.equal(isVerifiedSuperAdmin({ primary_role: 'super_admin', account_status: 'active' }), true);
+  assert.equal(isVerifiedSuperAdmin({ primary_role: 'super_admin', account_status: 'pending' }), false);
+  assert.equal(isVerifiedSuperAdmin({ primary_role: 'institution_admin', account_status: 'active' }), false);
+  assert.equal(isVerifiedSuperAdmin(null), false);
+
+  assert.equal(canViewRolesPermissions('super_admin', 'active'), true);
+  assert.equal(canViewRolesPermissions('super_admin', 'pending'), false);
+  assert.equal(canViewRolesPermissions('institution_admin', 'active'), false);
+  assert.equal(canViewPlatformArchitecture('super_admin', 'active'), true);
+  assert.equal(canViewPlatformArchitecture('student', 'active'), false);
+
+  const nav = [
+    { path: '/dashboard' },
+    { path: '/dashboard/profile' },
+    { path: '/dashboard/users' },
+    { path: '/dashboard/roles' },
+    { path: '/dashboard/architecture' },
+    { path: '/dashboard/settings' },
+  ];
+
+  const studentNav = getVisibleDashboardNavItems(nav, {
+    isSignedIn: true,
+    profile: { primary_role: 'student', account_status: 'active' },
+  }).map((i) => i.path);
+  assert.equal(studentNav.includes('/dashboard/roles'), false);
+  assert.equal(studentNav.includes('/dashboard/architecture'), false);
+  assert.equal(studentNav.includes('/dashboard/users'), false);
+  assert.equal(studentNav.includes('/dashboard/profile'), true);
+
+  const adminNav = getVisibleDashboardNavItems(nav, {
+    isSignedIn: true,
+    profile: { primary_role: 'institution_admin', account_status: 'active' },
+  }).map((i) => i.path);
+  assert.equal(adminNav.includes('/dashboard/roles'), false);
+  assert.equal(adminNav.includes('/dashboard/architecture'), false);
+  assert.equal(adminNav.includes('/dashboard/users'), true);
+
+  const unauthNav = getVisibleDashboardNavItems(nav, {
+    isSignedIn: false,
+    profile: null,
+    isPreviewMode: false,
+  }).map((i) => i.path);
+  assert.equal(unauthNav.includes('/dashboard/roles'), false);
+  assert.equal(unauthNav.includes('/dashboard/architecture'), false);
+
+  const superNav = getVisibleDashboardNavItems(nav, {
+    isSignedIn: true,
+    profile: { primary_role: 'super_admin', account_status: 'active' },
+  }).map((i) => i.path);
+  assert.equal(superNav.includes('/dashboard/roles'), true);
+  assert.equal(superNav.includes('/dashboard/architecture'), true);
+});
+

@@ -442,21 +442,21 @@ ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.institution_memberships ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.student_parent_links ENABLE ROW LEVEL SECURITY;
 
--- Catalog read-only policies for authenticated users.
-CREATE POLICY "roles_select_authenticated"
+-- Catalog read-only policies restricted strictly to verified active super_admin accounts.
+CREATE POLICY "roles_select_super_admin"
   ON public.roles FOR SELECT
   TO authenticated
-  USING (true);
+  USING (public.current_user_is_super_admin());
 
-CREATE POLICY "permissions_select_authenticated"
+CREATE POLICY "permissions_select_super_admin"
   ON public.permissions FOR SELECT
   TO authenticated
-  USING (true);
+  USING (public.current_user_is_super_admin());
 
-CREATE POLICY "role_permissions_select_authenticated"
+CREATE POLICY "role_permissions_select_super_admin"
   ON public.role_permissions FOR SELECT
   TO authenticated
-  USING (true);
+  USING (public.current_user_is_super_admin());
 
 -- Institution policies enforcing strict tenant boundaries.
 CREATE POLICY "institutions_select_member_or_super"
