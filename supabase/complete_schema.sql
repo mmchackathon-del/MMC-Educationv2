@@ -1,24 +1,33 @@
 -- =============================================================================
--- Siksha Nepal — Complete Consolidated Supabase Database Backend
+-- MMC Education (Siksha Nepal) — Complete Consolidated Supabase Backend Setup
+-- File: supabase/complete_schema.sql
 -- =============================================================================
--- All PostgreSQL migrations (0001 through 0008) merged in execution order.
--- Run this single file in the Supabase SQL Editor on a fresh project.
+-- All PostgreSQL backend migrations (0001 through 0015) merged in exact
+-- execution order for a single-file setup in the Supabase SQL Editor.
+--
+-- Excludes all files in supabase/demo/ (seed.sql, cleanup.sql, README.md).
+-- Keep supabase/migrations/ intact for Supabase CLI or automated tests.
 --
 -- Included Sections:
---   1. 0001_phase02_auth_rbac.sql (Phase 02 — Auth, RBAC, Institutions, Profiles, Memberships & Parent Links)
---   2. 0002_phase03_dashboards_institutions.sql (Phase 03 — Dashboards, Institution Profiles, Academic Structure & Activity Logs)
---   3. 0003_phase04_academic_management.sql (Phase 04 — Academic Management (Sections, Subjects, Admissions, Attendance & Timetables))
---   4. 0004_phase05_lms.sql (Phase 05 — Learning Management System (LMS) & Private Storage Buckets)
---   5. 0005_phase06_examinations.sql (Phase 06 — Examinations, Grading Configs, Marks, Results & Audit Logs)
---   6. 0006_phase07_finance_communication.sql (Phase 07 — Finance Schema, Notices, Messaging, Notifications & Realtime)
---   7. 0007_phase07_finance_demo_guard.sql (Phase 07 — Finance Demo Mode Hardening (Non-destructive Lockdown))
---   8. 0008_phase08_security_audit_fixes.sql (Phase 08 — Security Audit Fixes, RLS Hardening, Audit Triggers & Search Indexes)
---
--- Note: Keep supabase/migrations/ intact if using Supabase CLI or automated tests.
+--    1. 0001_phase02_auth_rbac.sql (Phase 02 — Auth, RBAC, Institutions, Profiles, Memberships & Parent Links)
+--    2. 0002_phase03_dashboards_institutions.sql (Phase 03 — Dashboards, Institution Profiles, Academic Structure & Activity Logs)
+--    3. 0003_phase04_academic_management.sql (Phase 04 — Academic Management (Sections, Subjects, Admissions, Attendance & Timetables))
+--    4. 0004_phase05_lms.sql (Phase 05 — Learning Management System (LMS) & Private Storage Buckets)
+--    5. 0005_phase06_examinations.sql (Phase 06 — Examinations, Grading Configs, Marks, Results & Audit Logs)
+--    6. 0006_phase07_finance_communication.sql (Phase 07 — Finance Schema, Notices, Messaging, Notifications & Realtime)
+--    7. 0007_phase07_finance_demo_guard.sql (Phase 07 — Finance Demo Mode Hardening (Non-destructive Lockdown))
+--    8. 0008_phase08_security_audit_fixes.sql (Phase 08 — Security Audit Fixes, RLS Hardening, Audit Triggers & Search Indexes)
+--    9. 0009_phase09_auth_inquiries_hardening.sql (Phase 09 — Google OAuth Profile Metadata & Institution Inquiries Hardening)
+--   10. 0010_phase10_google_profile_backfill.sql (Phase 10 — Self-Healing ensure_own_profile() RPC & Missing Profile Backfill)
+--   11. 0011_phase11_live_manual_finance.sql (Phase 11 — Live Manual Financial Ledger Activation & Gateway Lockdown)
+--   12. 0012_phase12_profile_rls_grants_repair.sql (Phase 12 — Explicit Profile Grants, Decoupled Self-Read RLS & Cache Refresh)
+--   13. 0013_phase13_admin_comm_repair.sql (Phase 13 — Admin Controls, Messaging Contacts/Thread RPCs & Realtime Repair)
+--   14. 0014_phase14_superadmin_roles_rls.sql (Phase 14 — Superadmin-Only Roles, Permissions & Role Mappings RLS)
+--   15. 0015_phase15_backend_rbac_repair.sql (Phase 15 — Backend Grants, LMS/Institution RPCs, Admissions & RBAC Hardening)
 -- =============================================================================
 
 -- =============================================================================
--- SECTION 1/8: Phase 02 — Auth, RBAC, Institutions, Profiles, Memberships & Parent Links
+-- SECTION 1/15: Phase 02 — Auth, RBAC, Institutions, Profiles, Memberships & Parent Links
 -- Source: supabase/migrations/0001_phase02_auth_rbac.sql
 -- =============================================================================
 
@@ -442,21 +451,21 @@ ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.institution_memberships ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.student_parent_links ENABLE ROW LEVEL SECURITY;
 
--- Catalog read-only policies restricted strictly to verified active super_admin accounts.
-CREATE POLICY "roles_select_super_admin"
+-- Catalog read-only policies for authenticated users.
+CREATE POLICY "roles_select_authenticated"
   ON public.roles FOR SELECT
   TO authenticated
-  USING (public.current_user_is_super_admin());
+  USING (true);
 
-CREATE POLICY "permissions_select_super_admin"
+CREATE POLICY "permissions_select_authenticated"
   ON public.permissions FOR SELECT
   TO authenticated
-  USING (public.current_user_is_super_admin());
+  USING (true);
 
-CREATE POLICY "role_permissions_select_super_admin"
+CREATE POLICY "role_permissions_select_authenticated"
   ON public.role_permissions FOR SELECT
   TO authenticated
-  USING (public.current_user_is_super_admin());
+  USING (true);
 
 -- Institution policies enforcing strict tenant boundaries.
 CREATE POLICY "institutions_select_member_or_super"
@@ -572,7 +581,7 @@ CREATE POLICY "parent_links_manage_admin_only"
   );
 
 -- =============================================================================
--- SECTION 2/8: Phase 03 — Dashboards, Institution Profiles, Academic Structure & Activity Logs
+-- SECTION 2/15: Phase 03 — Dashboards, Institution Profiles, Academic Structure & Activity Logs
 -- Source: supabase/migrations/0002_phase03_dashboards_institutions.sql
 -- =============================================================================
 
@@ -1076,7 +1085,7 @@ END;
 $$;
 
 -- =============================================================================
--- SECTION 3/8: Phase 04 — Academic Management (Sections, Subjects, Admissions, Attendance & Timetables)
+-- SECTION 3/15: Phase 04 — Academic Management (Sections, Subjects, Admissions, Attendance & Timetables)
 -- Source: supabase/migrations/0003_phase04_academic_management.sql
 -- =============================================================================
 
@@ -1707,7 +1716,7 @@ END;
 $$;
 
 -- =============================================================================
--- SECTION 4/8: Phase 05 — Learning Management System (LMS) & Private Storage Buckets
+-- SECTION 4/15: Phase 05 — Learning Management System (LMS) & Private Storage Buckets
 -- Source: supabase/migrations/0004_phase05_lms.sql
 -- =============================================================================
 
@@ -2421,7 +2430,7 @@ CREATE POLICY "lms_submissions_delete"
   );
 
 -- =============================================================================
--- SECTION 5/8: Phase 06 — Examinations, Grading Configs, Marks, Results & Audit Logs
+-- SECTION 5/15: Phase 06 — Examinations, Grading Configs, Marks, Results & Audit Logs
 -- Source: supabase/migrations/0005_phase06_examinations.sql
 -- =============================================================================
 
@@ -3451,7 +3460,7 @@ END;
 $$;
 
 -- =============================================================================
--- SECTION 6/8: Phase 07 — Finance Schema, Notices, Messaging, Notifications & Realtime
+-- SECTION 6/15: Phase 07 — Finance Schema, Notices, Messaging, Notifications & Realtime
 -- Source: supabase/migrations/0006_phase07_finance_communication.sql
 -- =============================================================================
 
@@ -4564,7 +4573,7 @@ END;
 $$;
 
 -- =============================================================================
--- SECTION 7/8: Phase 07 — Finance Demo Mode Hardening (Non-destructive Lockdown)
+-- SECTION 7/15: Phase 07 — Finance Demo Mode Hardening (Non-destructive Lockdown)
 -- Source: supabase/migrations/0007_phase07_finance_demo_guard.sql
 -- =============================================================================
 
@@ -4594,7 +4603,7 @@ DROP POLICY IF EXISTS payment_receipts_insert ON public.payment_receipts;
 DROP POLICY IF EXISTS fee_refunds_manage ON public.fee_refunds;
 
 -- =============================================================================
--- SECTION 8/8: Phase 08 — Security Audit Fixes, RLS Hardening, Audit Triggers & Search Indexes
+-- SECTION 8/15: Phase 08 — Security Audit Fixes, RLS Hardening, Audit Triggers & Search Indexes
 -- Source: supabase/migrations/0008_phase08_security_audit_fixes.sql
 -- =============================================================================
 
@@ -4675,7 +4684,7 @@ BEGIN
 
   SELECT im.institution_id INTO v_institution_id
   FROM public.institution_memberships im
-  WHERE im.user_id = NEW.id
+  WHERE im.user_id = NEW.id AND im.status = 'active'
   ORDER BY (im.status = 'active') DESC, im.joined_at ASC
   LIMIT 1;
 
@@ -4803,9 +4812,11 @@ CREATE INDEX IF NOT EXISTS idx_examinations_institution_name ON public.examinati
 CREATE INDEX IF NOT EXISTS idx_notices_institution_title ON public.notices (institution_id, lower(title));
 CREATE INDEX IF NOT EXISTS idx_activity_logs_institution_created ON public.activity_logs (institution_id, created_at DESC);
 
--- -----------------------------------------------------------------------------
--- 0009_phase09_auth_inquiries_hardening.sql
--- -----------------------------------------------------------------------------
+-- =============================================================================
+-- SECTION 9/15: Phase 09 — Google OAuth Profile Metadata & Institution Inquiries Hardening
+-- Source: supabase/migrations/0009_phase09_auth_inquiries_hardening.sql
+-- =============================================================================
+
 -- =============================================================================
 -- Migration 0009: Google OAuth Profile Sync & Persistent Institution Inquiries
 -- Additive and non-destructive: preserves all existing tables, rows, and policies.
@@ -4918,15 +4929,21 @@ CREATE POLICY institution_inquiries_delete_super_admin
   TO authenticated
   USING (public.current_user_is_super_admin());
 
--- -----------------------------------------------------------------------------
--- 0010_phase10_google_profile_backfill.sql
--- -----------------------------------------------------------------------------
+-- =============================================================================
+-- SECTION 10/15: Phase 10 — Self-Healing ensure_own_profile() RPC & Missing Profile Backfill
+-- Source: supabase/migrations/0010_phase10_google_profile_backfill.sql
+-- =============================================================================
+
 -- =============================================================================
 -- Migration 0010: Google OAuth Identity Sync, Safe Profile RPC & Backfill
 -- Additive and non-destructive: preserves all existing tables, users, roles,
 -- and customized profile fields while repairing missing profile rows.
 -- =============================================================================
 
+-- 1. Upgrade handle_new_user() to handle full Google OAuth metadata safely
+-- (full_name, name, given_name + family_name, avatar_url, picture) and avoid
+-- crashing auth signups on missing metadata or edge-case emails.
+-- Never grants elevated roles: always forces 'student' and 'pending'.
 CREATE OR REPLACE FUNCTION public.handle_new_user()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -4984,6 +5001,9 @@ CREATE TRIGGER on_auth_user_created
   AFTER INSERT ON auth.users
   FOR EACH ROW EXECUTE FUNCTION public.handle_new_user();
 
+-- 2. Server-verified self-healing RPC allowing an authenticated user to
+-- initialize their missing public.profiles row directly from auth.users
+-- without ever allowing role escalation, email spoofing, or overwriting edits.
 CREATE OR REPLACE FUNCTION public.ensure_own_profile()
 RETURNS public.profiles
 LANGUAGE plpgsql
@@ -5057,6 +5077,7 @@ BEGIN
 
     SELECT * INTO v_profile FROM public.profiles WHERE id = v_uid;
   ELSE
+    -- Fill only missing or placeholder profile metadata; preserve user-edited values and server roles.
     IF (
       v_profile.full_name IS NULL
       OR char_length(trim(v_profile.full_name)) < 2
@@ -5089,6 +5110,7 @@ $$;
 REVOKE ALL ON FUNCTION public.ensure_own_profile() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.ensure_own_profile() TO authenticated;
 
+-- 3. Idempotent non-destructive backfill for any existing auth.users lacking a profile row.
 INSERT INTO public.profiles (id, email, full_name, avatar_url, primary_role, account_status)
 SELECT
   u.id,
@@ -5141,6 +5163,8 @@ AND NOT EXISTS (
 )
 ON CONFLICT DO NOTHING;
 
+-- 4. Least-privilege client INSERT fallback policy allowing authenticated users
+-- to initialize only their own pending student row if RPC migration lags.
 DROP POLICY IF EXISTS profiles_insert_own ON public.profiles;
 CREATE POLICY profiles_insert_own ON public.profiles
   FOR INSERT TO authenticated
@@ -5151,10 +5175,18 @@ CREATE POLICY profiles_insert_own ON public.profiles
   );
 
 -- =============================================================================
--- SECTION 11: Phase 11 — Live Manual Financial Ledger Activation
+-- SECTION 11/15: Phase 11 — Live Manual Financial Ledger Activation & Gateway Lockdown
 -- Source: supabase/migrations/0011_phase11_live_manual_finance.sql
 -- =============================================================================
 
+-- =============================================================================
+-- Migration 0011: Live Manual Financial Ledger Activation (Additive & Non-Destructive)
+-- Restores authenticated counter/bank-voucher finance RPC execution and strict
+-- RLS policies for institutional accountants/admins while keeping external online
+-- payment gateway configs permanently locked down.
+-- =============================================================================
+
+-- 1. Keep external payment gateway configuration permanently disabled.
 REVOKE ALL ON TABLE public.payment_gateway_configs FROM PUBLIC, anon, authenticated;
 
 DROP POLICY IF EXISTS payment_gateway_configs_select ON public.payment_gateway_configs;
@@ -5165,6 +5197,7 @@ CREATE POLICY payment_gateway_configs_disabled ON public.payment_gateway_configs
   FOR ALL USING (false)
   WITH CHECK (false);
 
+-- 2. Upgrade get_institution_finance_summary(uuid) to include distinct student count.
 CREATE OR REPLACE FUNCTION public.get_institution_finance_summary(target_institution_id uuid)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -5233,6 +5266,8 @@ BEGIN
 END;
 $$;
 
+-- 3. Restore authenticated execution on transactional manual finance RPCs
+-- (all RPCs verify public.can_manage_finance(institution_id) inside SECURITY DEFINER).
 REVOKE ALL ON FUNCTION public.assign_fee_structure_to_class(uuid, uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.assign_fee_structure_to_class(uuid, uuid) TO authenticated;
 
@@ -5242,6 +5277,9 @@ GRANT EXECUTE ON FUNCTION public.verify_manual_payment(uuid, boolean, text) TO a
 REVOKE ALL ON FUNCTION public.process_fee_refund(uuid, numeric, text, text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.process_fee_refund(uuid, numeric, text, text) TO authenticated;
 
+-- 4. Restore strict RLS policies for manual counter/bank-voucher finance ledgers.
+-- Clients may insert only pending/awaiting_verification payments; status completion
+-- and receipt issuance happen atomically inside verify_manual_payment().
 DROP POLICY IF EXISTS fee_payments_insert ON public.fee_payments;
 DROP POLICY IF EXISTS fee_payments_insert_manual ON public.fee_payments;
 CREATE POLICY fee_payments_insert_manual ON public.fee_payments
@@ -5269,9 +5307,18 @@ CREATE POLICY fee_refunds_manage ON public.fee_refunds
   WITH CHECK (public.can_manage_finance(institution_id));
 
 -- =============================================================================
--- Migration 0012: Profile Permissions, Isolated Self-Read RLS & Schema Repair
+-- SECTION 12/15: Phase 12 — Explicit Profile Grants, Decoupled Self-Read RLS & Cache Refresh
+-- Source: supabase/migrations/0012_phase12_profile_rls_grants_repair.sql
 -- =============================================================================
 
+-- =============================================================================
+-- Migration 0012: Profile Permissions, Isolated Self-Read RLS & Schema Repair
+-- Additive & non-destructive: preserves all existing users, roles, and data
+-- while fixing schema/table/function privileges and decoupled self-read RLS.
+-- =============================================================================
+
+-- 1. Ensure schema usage and explicit authenticated table privileges exist.
+-- Keeps Row Level Security strictly enabled on every table.
 GRANT USAGE ON SCHEMA public TO anon, authenticated;
 
 GRANT SELECT, INSERT, UPDATE ON TABLE public.profiles TO authenticated;
@@ -5284,6 +5331,7 @@ GRANT SELECT ON TABLE
   public.student_parent_links
 TO authenticated;
 
+-- 2. Ensure all expected profile columns exist if an older profiles table existed.
 ALTER TABLE public.profiles
   ADD COLUMN IF NOT EXISTS phone text,
   ADD COLUMN IF NOT EXISTS avatar_url text,
@@ -5296,6 +5344,7 @@ ALTER TABLE public.profiles
 
 ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
 
+-- 3. Grant EXECUTE on RLS helper functions evaluated during profile/membership queries.
 DO $$
 BEGIN
   IF to_regprocedure('public.current_user_is_super_admin()') IS NOT NULL THEN
@@ -5325,12 +5374,15 @@ BEGIN
   END IF;
 END $$;
 
+-- 4. Decouple self-profile SELECT into its own permissive policy so own-profile reads
+-- depend solely on id = auth.uid(), while preserving scoped admin/parent read access.
 DROP POLICY IF EXISTS profiles_select_own ON public.profiles;
 CREATE POLICY profiles_select_own
   ON public.profiles FOR SELECT
   TO authenticated
   USING (id = auth.uid());
 
+-- Ensure self-insert and self/admin update policies exist cleanly without disabling RLS.
 DROP POLICY IF EXISTS profiles_insert_own ON public.profiles;
 CREATE POLICY profiles_insert_own
   ON public.profiles FOR INSERT
@@ -5341,6 +5393,7 @@ CREATE POLICY profiles_insert_own
     AND account_status = 'pending'
   );
 
+-- 5. Idempotent non-destructive backfill for any existing auth.users lacking a profile row.
 INSERT INTO public.profiles (id, email, full_name, avatar_url, primary_role, account_status)
 SELECT
   u.id,
@@ -5393,13 +5446,20 @@ AND NOT EXISTS (
 )
 ON CONFLICT DO NOTHING;
 
-NOTIFY pgrst, 'reload schema';
+-- Refresh PostgREST schema cache so newly granted columns/RPCs are immediately visible.
 
 -- =============================================================================
--- Migration 0013: Admin Controls Trigger Repair, Grants, & Communication RPCs
+-- SECTION 13/15: Phase 13 — Admin Controls, Messaging Contacts/Thread RPCs & Realtime Repair
 -- Source: supabase/migrations/0013_phase13_admin_comm_repair.sql
 -- =============================================================================
 
+-- =============================================================================
+-- Migration 0013: Admin Controls Trigger Repair, Grants, & Communication RPCs
+-- Additive and non-destructive: preserves all existing data and RLS policies.
+-- =============================================================================
+
+-- 1. Fix broken audit_profile_privilege_changes() trigger referencing non-existent
+--    im.created_at on public.institution_memberships (table uses joined_at).
 CREATE OR REPLACE FUNCTION public.audit_profile_privilege_changes()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -5448,6 +5508,8 @@ BEGIN
 END;
 $$;
 
+-- 2. Ensure explicit table privileges exist for admin & communication tables
+--    while keeping Row Level Security strictly enabled on every table.
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE
   public.institutions,
   public.institution_memberships,
@@ -5468,6 +5530,8 @@ TO authenticated;
 GRANT SELECT ON TABLE public.activity_logs TO authenticated;
 GRANT INSERT ON TABLE public.institution_inquiries TO anon;
 
+-- 3. Least-privilege RPC returning permitted messaging contacts inside an institution
+--    without exposing PII (emails, phones, addresses) to non-admin roles.
 CREATE OR REPLACE FUNCTION public.get_institution_messaging_contacts(p_institution_id uuid)
 RETURNS TABLE (
   user_id uuid,
@@ -5528,6 +5592,8 @@ $$;
 REVOKE ALL ON FUNCTION public.get_institution_messaging_contacts(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.get_institution_messaging_contacts(uuid) TO authenticated;
 
+-- 4. Atomic conversation creation RPC preventing partial/orphaned thread state
+--    and creating an initial message notification for the recipient.
 CREATE OR REPLACE FUNCTION public.create_conversation_with_message(
   p_institution_id uuid,
   p_subject text,
@@ -5617,6 +5683,7 @@ $$;
 REVOKE ALL ON FUNCTION public.create_conversation_with_message(uuid, text, public.conversation_type, uuid, text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.create_conversation_with_message(uuid, text, public.conversation_type, uuid, text) TO authenticated;
 
+-- 5. Notify other conversation participants when a new message reply is posted.
 CREATE OR REPLACE FUNCTION public.notify_conversation_participants_on_message()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -5662,6 +5729,7 @@ CREATE TRIGGER trg_notify_conversation_message
   FOR EACH ROW
   EXECUTE FUNCTION public.notify_conversation_participants_on_message();
 
+-- 6. Ensure conversations and participants tables replicate via Supabase Realtime.
 DO $$
 BEGIN
   IF NOT EXISTS (
@@ -5679,6 +5747,552 @@ BEGIN
 END;
 $$;
 
+-- =============================================================================
+-- SECTION 14/15: Phase 14 — Superadmin-Only Roles, Permissions & Role Mappings RLS
+-- Source: supabase/migrations/0014_phase14_superadmin_roles_rls.sql
+-- =============================================================================
+
+-- Phase 14: Restrict role and permission catalog inspection strictly to verified active super_admins.
+-- Preserves all user profiles, authentication users, institution data, and RLS enforcement.
+
+-- Remove roles:read grant from non-super_admin roles in role_permissions.
+DELETE FROM public.role_permissions
+WHERE permission_key = 'roles:read'
+  AND role_key <> 'super_admin';
+
+-- Replace broad authenticated read policies on roles, permissions, and role_permissions
+-- with strict super_admin-only RLS policies backed by public.current_user_is_super_admin().
+DROP POLICY IF EXISTS "roles_select_authenticated" ON public.roles;
+DROP POLICY IF EXISTS "roles_select_super_admin" ON public.roles;
+CREATE POLICY "roles_select_super_admin"
+  ON public.roles FOR SELECT
+  TO authenticated
+  USING (public.current_user_is_super_admin());
+
+DROP POLICY IF EXISTS "permissions_select_authenticated" ON public.permissions;
+DROP POLICY IF EXISTS "permissions_select_super_admin" ON public.permissions;
+CREATE POLICY "permissions_select_super_admin"
+  ON public.permissions FOR SELECT
+  TO authenticated
+  USING (public.current_user_is_super_admin());
+
+DROP POLICY IF EXISTS "role_permissions_select_authenticated" ON public.role_permissions;
+DROP POLICY IF EXISTS "role_permissions_select_super_admin" ON public.role_permissions;
+CREATE POLICY "role_permissions_select_super_admin"
+  ON public.role_permissions FOR SELECT
+  TO authenticated
+  USING (public.current_user_is_super_admin());
+
+-- =============================================================================
+-- SECTION 15/15: Phase 15 — Backend Grants, LMS/Institution RPCs, Admissions & RBAC Hardening
+-- Source: supabase/migrations/0015_phase15_backend_rbac_repair.sql
+-- =============================================================================
+
+-- =============================================================================
+-- Migration 0015: Phase 15 Backend RBAC, Grants, LMS, Institution & Comm Repair
+-- Additive, idempotent, and non-destructive. Keeps Row Level Security enabled on
+-- every table and preserves payment_gateway_configs permanent lockdown (0011).
+-- Does NOT modify any user accounts, roles, or existing application data.
+-- =============================================================================
+
+-- -----------------------------------------------------------------------------
+-- 1. Explicit least-privilege table GRANTs for Phase 04, 05, 06 & safe Phase 07
+--    tables (RLS remains enabled and enforces row-level authorization).
+--    NOTE: public.payment_gateway_configs remains intentionally REVOKED.
+-- -----------------------------------------------------------------------------
+DO $$
+DECLARE
+  v_table text;
+  v_tables text[] := ARRAY[
+    -- Phase 04: Academic Management
+    'class_sections',
+    'subjects',
+    'class_subjects',
+    'admission_applications',
+    'student_enrollments',
+    'attendance_records',
+    'timetable_periods',
+    'timetable_entries',
+    -- Phase 05: Learning Management System (LMS)
+    'lms_courses',
+    'lms_course_enrollments',
+    'lms_modules',
+    'lms_chapters',
+    'lms_lessons',
+    'lms_resources',
+    'lms_lesson_progress',
+    'lms_assignments',
+    'lms_assignment_submissions',
+    'lms_discussions',
+    -- Phase 06: Examinations & Grading
+    'grading_configs',
+    'grade_boundaries',
+    'examinations',
+    'exam_classes',
+    'exam_schedules',
+    'exam_assessment_components',
+    'student_exam_marks',
+    'exam_results',
+    'result_publications',
+    'exam_audit_logs',
+    -- Phase 07: Safe Manual Finance Ledger (payment_gateway_configs excluded)
+    'fee_structures',
+    'fee_discounts',
+    'scholarships',
+    'student_scholarships',
+    'student_fee_accounts',
+    'fee_installments',
+    'fee_payments',
+    'payment_receipts',
+    'fee_refunds',
+    'finance_audit_logs'
+  ];
+BEGIN
+  FOREACH v_table IN ARRAY v_tables LOOP
+    IF to_regclass('public.' || v_table) IS NOT NULL THEN
+      EXECUTE format(
+        'GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.%I TO authenticated',
+        v_table
+      );
+    END IF;
+  END LOOP;
+
+  -- Explicitly reaffirm permanent lockdown on external payment gateway configs.
+  IF to_regclass('public.payment_gateway_configs') IS NOT NULL THEN
+    REVOKE ALL ON TABLE public.payment_gateway_configs FROM PUBLIC, anon, authenticated;
+  END IF;
+END
+$$;
+
+-- -----------------------------------------------------------------------------
+-- 2. Explicit GRANT EXECUTE on helper & transactional RPC functions.
+-- -----------------------------------------------------------------------------
+DO $$
+DECLARE
+  v_sig text;
+  v_funcs text[] := ARRAY[
+    -- Core Auth / RBAC helpers
+    'public.current_user_is_super_admin()',
+    'public.current_user_account_active()',
+    'public.user_belongs_to_institution(uuid)',
+    'public.user_has_institution_role(uuid, public.app_role[])',
+    'public.parent_linked_to_student(uuid)',
+    'public.admin_shares_institution_with_user(uuid)',
+    'public.is_super_admin()',
+    -- Phase 04: Academics helpers & RPCs
+    'public.teacher_assigned_to_class_or_subject(uuid, uuid, uuid)',
+    'public.promote_student_enrollment(uuid, uuid, uuid, uuid, text)',
+    'public.transfer_student_section(uuid, uuid, text)',
+    'public.get_attendance_summary(uuid, uuid, uuid, date, date)',
+    -- Phase 05: LMS helpers & RPCs
+    'public.can_manage_lms_course(uuid)',
+    'public.can_access_lms_course(uuid)',
+    'public.get_lms_course_progress(uuid, uuid)',
+    -- Phase 06: Examination helpers & RPCs
+    'public.can_manage_exams(uuid)',
+    'public.can_approve_exam_results(uuid)',
+    'public.process_exam_results(uuid)',
+    'public.approve_exam_results(uuid)',
+    'public.publish_exam_results(uuid, text)',
+    -- Phase 07: Communication & Finance helpers / manual RPCs
+    'public.can_manage_finance(uuid)',
+    'public.can_view_institution_finance(uuid)',
+    'public.get_institution_finance_summary(uuid)',
+    'public.assign_fee_structure_to_class(uuid, uuid)',
+    'public.verify_manual_payment(uuid, boolean, text)',
+    'public.process_fee_refund(uuid, numeric, text, text)',
+    'public.can_publish_notices(uuid)',
+    'public.is_conversation_member(uuid)',
+    -- Phase 13: Communication RPCs
+    'public.get_institution_messaging_contacts(uuid)',
+    'public.create_conversation_with_message(uuid, text, uuid[], text)'
+  ];
+BEGIN
+  FOREACH v_sig IN ARRAY v_funcs LOOP
+    IF to_regprocedure(v_sig) IS NOT NULL THEN
+      EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC, anon', v_sig);
+      EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO authenticated', v_sig);
+    END IF;
+  END LOOP;
+END
+$$;
+
+-- -----------------------------------------------------------------------------
+-- 3. Fix can_manage_lms_course() so the creating teacher retains management
+--    access even when instructor_id is unassigned or reassigned.
+-- -----------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.can_manage_lms_course(target_course_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.lms_courses c
+    WHERE c.id = target_course_id
+      AND public.current_user_account_active()
+      AND (
+        public.current_user_is_super_admin()
+        OR public.user_has_institution_role(
+          c.institution_id,
+          ARRAY['institution_admin', 'principal', 'academic_staff']::public.app_role[]
+        )
+        OR c.instructor_id = auth.uid()
+        OR (
+          c.created_by = auth.uid()
+          AND public.user_has_institution_role(
+            c.institution_id,
+            ARRAY['teacher']::public.app_role[]
+          )
+        )
+      )
+  );
+$$;
+
+REVOKE ALL ON FUNCTION public.can_manage_lms_course(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.can_manage_lms_course(uuid) TO authenticated;
+
+-- -----------------------------------------------------------------------------
+-- 4. Student LMS course discovery & guarded self-enrollment RPCs.
+--    Exposes only published course headers to authorized institution members
+--    and prevents self-enrollment into draft/archived/foreign courses.
+-- -----------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.list_discoverable_lms_courses(p_institution_id uuid)
+RETURNS TABLE (
+  id uuid,
+  institution_id uuid,
+  class_id uuid,
+  section_id uuid,
+  subject_id uuid,
+  title text,
+  code text,
+  description text,
+  thumbnail_url text,
+  available_from date,
+  available_until date,
+  is_enrolled boolean
+)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  IF auth.uid() IS NULL OR NOT public.current_user_account_active() THEN
+    RAISE EXCEPTION 'Forbidden: active account required.';
+  END IF;
+
+  IF NOT public.current_user_is_super_admin()
+     AND NOT public.user_belongs_to_institution(p_institution_id) THEN
+    RAISE EXCEPTION 'Forbidden: institution access denied.';
+  END IF;
+
+  RETURN QUERY
+  SELECT
+    c.id,
+    c.institution_id,
+    c.class_id,
+    c.section_id,
+    c.subject_id,
+    c.title,
+    c.code,
+    c.description,
+    c.thumbnail_url,
+    c.available_from,
+    c.available_until,
+    (
+      EXISTS (
+        SELECT 1 FROM public.lms_course_enrollments ce
+        WHERE ce.course_id = c.id AND ce.student_user_id = auth.uid()
+      )
+      OR EXISTS (
+        SELECT 1 FROM public.student_enrollments se
+        WHERE se.institution_id = c.institution_id
+          AND se.class_id = c.class_id
+          AND (c.section_id IS NULL OR se.section_id = c.section_id)
+          AND se.student_user_id = auth.uid()
+          AND se.status = 'active'
+      )
+    ) AS is_enrolled
+  FROM public.lms_courses c
+  WHERE c.institution_id = p_institution_id
+    AND c.status = 'published'
+    AND (c.available_from IS NULL OR c.available_from <= CURRENT_DATE)
+    AND (c.available_until IS NULL OR c.available_until >= CURRENT_DATE)
+  ORDER BY c.title ASC
+  LIMIT 200;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.list_discoverable_lms_courses(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.list_discoverable_lms_courses(uuid) TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.enroll_in_lms_course(p_course_id uuid)
+RETURNS uuid
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_uid uuid := auth.uid();
+  v_course public.lms_courses%ROWTYPE;
+  v_allow_self boolean := false;
+  v_is_member boolean := false;
+  v_enrollment_id uuid;
+BEGIN
+  IF v_uid IS NULL OR NOT public.current_user_account_active() THEN
+    RAISE EXCEPTION 'Forbidden: active account required.';
+  END IF;
+
+  SELECT * INTO v_course
+  FROM public.lms_courses
+  WHERE id = p_course_id;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Course not found.';
+  END IF;
+
+  IF v_course.status <> 'published'
+     OR (v_course.available_from IS NOT NULL AND v_course.available_from > CURRENT_DATE)
+     OR (v_course.available_until IS NOT NULL AND v_course.available_until < CURRENT_DATE) THEN
+    RAISE EXCEPTION 'Course is not open for enrollment.';
+  END IF;
+
+  v_is_member := public.user_belongs_to_institution(v_course.institution_id)
+    OR public.current_user_is_super_admin();
+
+  SELECT COALESCE(s.allow_self_registration, false) INTO v_allow_self
+  FROM public.institution_settings s
+  WHERE s.institution_id = v_course.institution_id;
+
+  IF NOT v_is_member AND NOT v_allow_self THEN
+    RAISE EXCEPTION 'Forbidden: you must belong to this institution to enroll.';
+  END IF;
+
+  INSERT INTO public.lms_course_enrollments (institution_id, course_id, student_user_id)
+  VALUES (v_course.institution_id, v_course.id, v_uid)
+  ON CONFLICT (course_id, student_user_id) DO UPDATE
+    SET enrolled_at = public.lms_course_enrollments.enrolled_at
+  RETURNING id INTO v_enrollment_id;
+
+  RETURN v_enrollment_id;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.enroll_in_lms_course(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.enroll_in_lms_course(uuid) TO authenticated;
+
+-- -----------------------------------------------------------------------------
+-- 5. Safe public active institution directory RPC for unassociated students.
+--    Returns ONLY non-sensitive directory fields (no email, phone, or address).
+-- -----------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.list_public_active_institutions()
+RETURNS TABLE (
+  id uuid,
+  name text,
+  code text,
+  institution_type public.institution_type,
+  province text,
+  district text,
+  municipality text,
+  logo_url text,
+  description text,
+  website text
+)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT
+    i.id,
+    i.name,
+    i.code,
+    i.institution_type,
+    i.province,
+    i.district,
+    i.municipality,
+    i.logo_url,
+    i.description,
+    i.website
+  FROM public.institutions i
+  WHERE i.is_active = true
+  ORDER BY i.name ASC
+  LIMIT 200;
+$$;
+
+REVOKE ALL ON FUNCTION public.list_public_active_institutions() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.list_public_active_institutions() TO authenticated;
+
+-- -----------------------------------------------------------------------------
+-- 6. Student self-service admission / verification request RLS policies.
+--    Students can read their own requests and submit strictly as 'submitted'.
+--    Only authorized staff (admissions_manage_staff) may approve or reject.
+-- -----------------------------------------------------------------------------
+DROP POLICY IF EXISTS admissions_select_own ON public.admission_applications;
+CREATE POLICY admissions_select_own
+  ON public.admission_applications
+  FOR SELECT TO authenticated
+  USING (student_user_id = auth.uid());
+
+DROP POLICY IF EXISTS admissions_insert_own ON public.admission_applications;
+CREATE POLICY admissions_insert_own
+  ON public.admission_applications
+  FOR INSERT TO authenticated
+  WITH CHECK (
+    student_user_id = auth.uid()
+    AND status = 'submitted'
+    AND EXISTS (
+      SELECT 1 FROM public.profiles p
+      WHERE p.id = auth.uid()
+        AND p.account_status IN ('active', 'pending')
+    )
+    AND EXISTS (
+      SELECT 1 FROM public.institutions i
+      WHERE i.id = admission_applications.institution_id
+        AND i.is_active = true
+    )
+  );
+
+-- -----------------------------------------------------------------------------
+-- 7. Communication RLS fixes for super_admin + Realtime notices publication.
+-- -----------------------------------------------------------------------------
+DROP POLICY IF EXISTS conversations_insert ON public.conversations;
+CREATE POLICY conversations_insert ON public.conversations
+  FOR INSERT TO authenticated
+  WITH CHECK (
+    created_by = auth.uid()
+    AND (
+      public.user_belongs_to_institution(institution_id)
+      OR public.is_super_admin()
+    )
+  );
+
+DROP POLICY IF EXISTS conv_participants_insert ON public.conversation_participants;
+CREATE POLICY conv_participants_insert ON public.conversation_participants
+  FOR INSERT TO authenticated
+  WITH CHECK (
+    user_id = auth.uid()
+    OR public.is_super_admin()
+    OR EXISTS (
+      SELECT 1 FROM public.conversations c
+      WHERE c.id = conversation_participants.conversation_id
+        AND c.created_by = auth.uid()
+    )
+  );
+
+DO $$
+BEGIN
+  IF to_regclass('public.notices') IS NOT NULL
+     AND EXISTS (SELECT 1 FROM pg_publication WHERE pubname = 'supabase_realtime')
+     AND NOT EXISTS (
+       SELECT 1 FROM pg_publication_tables
+       WHERE pubname = 'supabase_realtime'
+         AND schemaname = 'public'
+         AND tablename = 'notices'
+     ) THEN
+    ALTER PUBLICATION supabase_realtime ADD TABLE public.notices;
+  END IF;
+END
+$$;
+
+-- -----------------------------------------------------------------------------
+-- 8. Privilege escalation hardening on profiles and institution_memberships.
+--    - Prevent institution_admin / principal from altering a super_admin's status.
+--    - Enforce strict hierarchy on institution_memberships mutations so
+--      non-super-admins cannot modify peer or higher-ranked memberships.
+-- -----------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.prevent_profile_privilege_escalation()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  IF (NEW.primary_role IS DISTINCT FROM OLD.primary_role OR NEW.email IS DISTINCT FROM OLD.email)
+     AND NOT public.current_user_is_super_admin() THEN
+    RAISE EXCEPTION 'Only a super administrator may change role or email directly.';
+  END IF;
+
+  IF NEW.account_status IS DISTINCT FROM OLD.account_status THEN
+    IF NOT public.current_user_is_super_admin() THEN
+      IF OLD.primary_role = 'super_admin' THEN
+        RAISE EXCEPTION 'Only a super administrator may change a super administrator account status.';
+      END IF;
+      IF NOT public.admin_shares_institution_with_user(OLD.id) THEN
+        RAISE EXCEPTION 'You are not authorized to change account status.';
+      END IF;
+    END IF;
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
+DROP POLICY IF EXISTS "memberships_insert_admin_only" ON public.institution_memberships;
+CREATE POLICY "memberships_insert_admin_only"
+  ON public.institution_memberships FOR INSERT
+  TO authenticated
+  WITH CHECK (
+    public.current_user_is_super_admin()
+    OR (
+      role_key NOT IN ('super_admin', 'institution_admin')
+      AND public.user_has_institution_role(institution_id, ARRAY['institution_admin']::public.app_role[])
+    )
+    OR (
+      role_key NOT IN ('super_admin', 'institution_admin', 'principal')
+      AND public.user_has_institution_role(institution_id, ARRAY['principal']::public.app_role[])
+    )
+  );
+
+DROP POLICY IF EXISTS "memberships_update_admin_only" ON public.institution_memberships;
+CREATE POLICY "memberships_update_admin_only"
+  ON public.institution_memberships FOR UPDATE
+  TO authenticated
+  USING (
+    public.current_user_is_super_admin()
+    OR (
+      role_key NOT IN ('super_admin', 'institution_admin')
+      AND public.user_has_institution_role(institution_id, ARRAY['institution_admin']::public.app_role[])
+    )
+    OR (
+      role_key NOT IN ('super_admin', 'institution_admin', 'principal')
+      AND public.user_has_institution_role(institution_id, ARRAY['principal']::public.app_role[])
+    )
+  )
+  WITH CHECK (
+    public.current_user_is_super_admin()
+    OR (
+      role_key NOT IN ('super_admin', 'institution_admin')
+      AND public.user_has_institution_role(institution_id, ARRAY['institution_admin']::public.app_role[])
+    )
+    OR (
+      role_key NOT IN ('super_admin', 'institution_admin', 'principal')
+      AND public.user_has_institution_role(institution_id, ARRAY['principal']::public.app_role[])
+    )
+  );
+
+DROP POLICY IF EXISTS "memberships_delete_admin_only" ON public.institution_memberships;
+CREATE POLICY "memberships_delete_admin_only"
+  ON public.institution_memberships FOR DELETE
+  TO authenticated
+  USING (
+    public.current_user_is_super_admin()
+    OR (
+      role_key NOT IN ('super_admin', 'institution_admin')
+      AND public.user_has_institution_role(institution_id, ARRAY['institution_admin']::public.app_role[])
+    )
+    OR (
+      role_key NOT IN ('super_admin', 'institution_admin', 'principal')
+      AND public.user_has_institution_role(institution_id, ARRAY['principal']::public.app_role[])
+    )
+  );
+
+-- Refresh PostgREST schema cache so new RPCs and grants take effect immediately.
+
+-- =============================================================================
+-- Finalize: Refresh PostgREST schema cache
+-- =============================================================================
 NOTIFY pgrst, 'reload schema';
-
-

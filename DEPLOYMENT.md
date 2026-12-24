@@ -41,6 +41,9 @@ Execute `supabase/complete_schema.sql` inside the Supabase SQL Editor for a sing
 10. `supabase/migrations/0010_phase10_google_profile_backfill.sql` — Adds `ensure_own_profile()` self-healing RPC, least-privilege `profiles_insert_own` policy, and backfills missing profiles from `auth.users`.
 11. `supabase/migrations/0011_phase11_live_manual_finance.sql` — Restores authenticated manual counter/bank-voucher finance RPCs and RLS ledger policies while keeping `payment_gateway_configs` disabled.
 12. `supabase/migrations/0012_phase12_profile_rls_grants_repair.sql` — Grants explicit schema/table/function privileges, decouples self-profile `SELECT` RLS (`profiles_select_own`), and refreshes the PostgREST schema cache.
+13. `supabase/migrations/0013_phase13_admin_comm_repair.sql` — Repairs admin controls, adds `get_institution_messaging_contacts` and `create_conversation_with_message` RPCs, message notification trigger, and realtime replication for conversations.
+14. `supabase/migrations/0014_phase14_superadmin_roles_rls.sql` — Restricts `roles`, `permissions`, and `role_permissions` read policies to `super_admin`.
+15. `supabase/migrations/0015_phase15_backend_rbac_repair.sql` — Restores complete table/function grants (keeping `payment_gateway_configs` revoked), adds LMS discovery/enrollment & public institution RPCs, hardens memberships/profile privilege triggers, and adds `notices` to realtime.
 
 ### Supabase Auth Configuration
 In **Authentication -> URL Configuration**:
