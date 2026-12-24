@@ -25,8 +25,12 @@ export class ErrorBoundary extends Component<
     return { hasError: true };
   }
 
-  componentDidCatch(_error: Error, _info: ErrorInfo): void {
-    // Error captured safely to render recovery interface without leaking internals.
+  componentDidCatch(error: Error, info: ErrorInfo): void {
+    console.error('[App ErrorBoundary]', {
+      name: error?.name ?? 'Error',
+      message: error?.message ?? 'Unexpected rendering error',
+      componentStack: info?.componentStack ?? '',
+    });
   }
 
   render() {

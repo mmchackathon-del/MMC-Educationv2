@@ -116,21 +116,37 @@ export default function CommunicationPage() {
       }
 
       if (noticeRes.status === 'fulfilled') {
-        setNotices(noticeRes.value);
+        setNotices(Array.isArray(noticeRes.value) ? noticeRes.value : []);
       } else {
+        const errMeta = (noticeRes.reason ?? {}) as { code?: unknown };
+        console.warn('[Communication] Notices query failed', {
+          code: typeof errMeta.code === 'string' ? errMeta.code : undefined,
+        });
         setNotices([]);
         setNoticesError(sanitizeSupabaseActionError(noticeRes.reason, language));
       }
 
       if (convRes.status === 'fulfilled') {
-        setConversations(convRes.value);
+        setConversations(Array.isArray(convRes.value) ? convRes.value : []);
       } else {
+        const errMeta = (convRes.reason ?? {}) as { code?: unknown };
+        console.warn('[Communication] Conversations query failed', {
+          code: typeof errMeta.code === 'string' ? errMeta.code : undefined,
+        });
         setConversations([]);
         setConversationsError(sanitizeSupabaseActionError(convRes.reason, language));
       }
 
-      setClasses(classRes.status === 'fulfilled' ? classRes.value : []);
-      setContacts(contactRes.status === 'fulfilled' ? contactRes.value : []);
+      setClasses(classRes.status === 'fulfilled' && Array.isArray(classRes.value) ? classRes.value : []);
+      if (contactRes.status === 'rejected') {
+        const errMeta = (contactRes.reason ?? {}) as { code?: unknown };
+        console.warn('[Communication] Contacts query failed', {
+          code: typeof errMeta.code === 'string' ? errMeta.code : undefined,
+        });
+      }
+      setContacts(
+        contactRes.status === 'fulfilled' && Array.isArray(contactRes.value) ? contactRes.value : []
+      );
     } finally {
       if (seq === loadSeqRef.current) {
         setLoading(false);
@@ -161,45 +177,56 @@ export default function CommunicationPage() {
       }, 250);
     };
 
-    const channel = client
-      .channel(`comm-workspace:${activeInstitutionId}:${userId}`)
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'conversations',
-          filter: `institution_id=eq.${activeInstitutionId}`,
-        },
-        scheduleReload
-      )
-      .on(
-        'postgres_changes',
-        {
-          event: 'INSERT',
-          schema: 'public',
-          table: 'conversation_participants',
-          filter: `user_id=eq.${userId}`,
-        },
-        scheduleReload
-      )
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'notices',
-          filter: `institution_id=eq.${activeInstitutionId}`,
-        },
-        scheduleReload
-      )
-      .subscribe();
+    let channel: ReturnType<typeof client.channel> | null = null;
+    try {
+      channel = client
+        .channel(`comm-workspace:${activeInstitutionId}:${userId}`)
+        .on(
+          'postgres_changes',
+          {
+            event: '*',
+            schema: 'public',
+            table: 'conversations',
+            filter: `institution_id=eq.${activeInstitutionId}`,
+          },
+          scheduleReload
+        )
+        .on(
+          'postgres_changes',
+          {
+            event: 'INSERT',
+            schema: 'public',
+            table: 'conversation_participants',
+            filter: `user_id=eq.${userId}`,
+          },
+          scheduleReload
+        )
+        .on(
+          'postgres_changes',
+          {
+            event: '*',
+            schema: 'public',
+            table: 'notices',
+            filter: `institution_id=eq.${activeInstitutionId}`,
+          },
+          scheduleReload
+        )
+        .subscribe();
+    } catch {
+      channel = null;
+    }
 
     return () => {
       if (timer) {
         clearTimeout(timer);
       }
-      void client.removeChannel(channel);
+      if (channel) {
+        try {
+          void client.removeChannel(channel);
+        } catch {
+          // Ignore channel cleanup errors during teardown.
+        }
+      }
     };
   }, [isConfigured, activeInstitutionId, user?.id, profile, loadWorkspace]);
 

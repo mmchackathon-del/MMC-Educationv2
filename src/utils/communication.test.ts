@@ -148,3 +148,59 @@ test('normalizes datetime-local schedule values and filters contacts by role', (
   assert.ok(formatMessageTimestamp('2026-05-01T10:00:00Z').length > 0);
   assert.equal(formatMessageTimestamp('invalid'), '');
 });
+
+test('handles nullish fields, invalid timestamps, and malformed arrays safely without throwing', () => {
+  const dirtyNotices = [
+    null,
+    {
+      id: 'n-null',
+      institution_id: 'i1',
+      title: null,
+      body: null,
+      audience: 'institution_all',
+      target_class_id: null,
+      status: 'published',
+      priority: 'normal',
+      scheduled_for: null,
+      published_at: null,
+      expires_at: null,
+      attachment_name: null,
+      attachment_path: null,
+      attachment_url: null,
+      created_by: null,
+      created_at: '2026-05-01T08:00:00Z',
+      updated_at: '2026-05-01T08:00:00Z',
+    },
+  ] as unknown as NoticeRecord[];
+
+  assert.equal(filterNoticesList(dirtyNotices, 'exam', 'all').length, 0);
+  assert.equal(filterNoticesList(dirtyNotices, '', 'all').length, 1);
+  assert.deepEqual(filterNoticesList(null as unknown as NoticeRecord[], 'x', 'all'), []);
+
+  const dirtyNotifications = [
+    null,
+    {
+      id: 'notif-bad-date',
+      institution_id: 'i1',
+      recipient_user_id: 'u1',
+      category: 'system',
+      title: null,
+      body: null,
+      action_url: null,
+      dedupe_key: null,
+      read_at: null,
+      created_at: 'not-a-timestamp',
+    },
+  ] as unknown as NotificationRecord[];
+
+  const merged = mergeUniqueNotifications(
+    null as unknown as NotificationRecord[],
+    dirtyNotifications
+  );
+  assert.equal(merged.length, 1);
+  assert.equal(countUnreadNotifications(merged), 1);
+  assert.equal(isSafeAttachmentUrl(null), false);
+  assert.equal(isSafeAttachmentUrl(123), false);
+  assert.equal(formatMessageTimestamp(null as unknown as string), '');
+  assert.deepEqual(filterMessagingContacts(null as unknown as [], 'u1', 'student'), []);
+});

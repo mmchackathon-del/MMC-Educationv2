@@ -59,7 +59,7 @@ export async function fetchNotices(institutionId: string): Promise<NoticeRecord[
   if (error) {
     throw toSupabaseActionError(error, 'Unable to load notices.');
   }
-  return (data ?? []) as NoticeRecord[];
+  return (Array.isArray(data) ? data : []) as NoticeRecord[];
 }
 
 /**
@@ -144,7 +144,7 @@ export async function fetchConversations(institutionId: string): Promise<Convers
   if (error) {
     throw toSupabaseActionError(error, 'Unable to load conversations.');
   }
-  return (data ?? []) as ConversationRecord[];
+  return (Array.isArray(data) ? data : []) as ConversationRecord[];
 }
 
 /**
@@ -163,7 +163,7 @@ export async function fetchMessagingContacts(
   });
 
   if (!error) {
-    const rows = (data ?? []) as MessagingContact[];
+    const rows = (Array.isArray(data) ? data : []) as MessagingContact[];
     return filterMessagingContacts(rows, callerUserId, callerRole);
   }
 
@@ -230,7 +230,10 @@ export async function createConversation(payload: {
   });
 
   if (!rpcErr && rpcConv) {
-    return rpcConv as ConversationRecord;
+    const row = Array.isArray(rpcConv) ? rpcConv[0] : rpcConv;
+    if (row && typeof row === 'object' && 'id' in row) {
+      return row as ConversationRecord;
+    }
   }
 
   if (rpcErr && !isMissingRpcError(rpcErr)) {
@@ -297,7 +300,7 @@ export async function fetchMessages(conversationId: string): Promise<MessageReco
   if (error) {
     throw toSupabaseActionError(error, 'Unable to load conversation messages.');
   }
-  return (data ?? []) as MessageRecord[];
+  return (Array.isArray(data) ? data : []) as MessageRecord[];
 }
 
 /**
@@ -355,7 +358,7 @@ export async function fetchNotifications(userId: string): Promise<NotificationRe
   if (error) {
     throw toSupabaseActionError(error, 'Unable to load notifications.');
   }
-  return (data ?? []) as NotificationRecord[];
+  return (Array.isArray(data) ? data : []) as NotificationRecord[];
 }
 
 /**

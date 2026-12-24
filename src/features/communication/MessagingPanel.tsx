@@ -82,18 +82,34 @@ export function MessagingPanel({
   const [initialMessage, setInitialMessage] = useState('');
   const [creating, setCreating] = useState(false);
 
+  const safeConversations = useMemo(
+    () =>
+      Array.isArray(conversations)
+        ? conversations.filter(
+            (c): c is ConversationRecord => Boolean(c && typeof c === 'object' && c.id)
+          )
+        : [],
+    [conversations]
+  );
+
   const mergedContacts = useMemo<MessagingContact[]>(() => {
     const byUserId = new Map<string, MessagingContact>();
-    for (const c of contacts) {
-      byUserId.set(c.user_id, c);
+    if (Array.isArray(contacts)) {
+      for (const c of contacts) {
+        if (!c || typeof c !== 'object' || !c.user_id) continue;
+        byUserId.set(c.user_id, c);
+      }
     }
-    for (const m of members) {
-      if (!byUserId.has(m.user_id) && m.status === 'active') {
-        byUserId.set(m.user_id, {
-          user_id: m.user_id,
-          full_name: m.profile?.full_name || m.profile?.email || m.user_id,
-          role_key: m.role_key,
-        });
+    if (Array.isArray(members)) {
+      for (const m of members) {
+        if (!m || typeof m !== 'object' || !m.user_id) continue;
+        if (!byUserId.has(m.user_id) && m.status === 'active') {
+          byUserId.set(m.user_id, {
+            user_id: m.user_id,
+            full_name: m.profile?.full_name || m.profile?.email || m.user_id,
+            role_key: m.role_key,
+          });
+        }
       }
     }
     return filterMessagingContacts(Array.from(byUserId.values()), currentUserId, callerRole);
@@ -103,13 +119,13 @@ export function MessagingPanel({
     () =>
       mergedContacts.map((c) => ({
         value: c.user_id,
-        label: `${c.full_name} (${c.role_key})`,
+        label: `${c.full_name || c.user_id} (${c.role_key || 'member'})`,
       })),
     [mergedContacts]
   );
 
   const activeConversation =
-    conversations.find((c) => c.id === selectedId) ?? conversations[0] ?? null;
+    safeConversations.find((c) => c.id === selectedId) ?? safeConversations[0] ?? null;
   const activeConversationId = activeConversation?.id ?? '';
 
   const loadThreadMessages = useCallback(async () => {
@@ -175,31 +191,46 @@ export function MessagingPanel({
       return undefined;
     }
     const client = supabase;
-    const channel = client
-      .channel(`messages:${activeConversationId}`)
-      .on(
-        'postgres_changes',
-        {
-          event: 'INSERT',
-          schema: 'public',
-          table: 'messages',
-          filter: `conversation_id=eq.${activeConversationId}`,
-        },
-        (payload) => {
-          const incoming = payload.new as MessageRecord | undefined;
-          if (!incoming?.id) return;
-          setMessages((prev) =>
-            prev.some((m) => m.id === incoming.id) ? prev : [...prev, incoming]
-          );
-          if (currentUserId && incoming.sender_user_id !== currentUserId) {
-            void markConversationRead(activeConversationId, currentUserId).catch(() => {});
+    let channel: ReturnType<typeof client.channel> | null = null;
+    try {
+      channel = client
+        .channel(`messages:${activeConversationId}`)
+        .on(
+          'postgres_changes',
+          {
+            event: 'INSERT',
+            schema: 'public',
+            table: 'messages',
+            filter: `conversation_id=eq.${activeConversationId}`,
+          },
+          (payload) => {
+            const incoming = payload.new as MessageRecord | undefined;
+            if (!incoming?.id) return;
+            const normalized: MessageRecord = {
+              ...incoming,
+              body: typeof incoming.body === 'string' ? incoming.body : '',
+            };
+            setMessages((prev) =>
+              prev.some((m) => m.id === normalized.id) ? prev : [...prev, normalized]
+            );
+            if (currentUserId && normalized.sender_user_id !== currentUserId) {
+              void markConversationRead(activeConversationId, currentUserId).catch(() => {});
+            }
           }
-        }
-      )
-      .subscribe();
+        )
+        .subscribe();
+    } catch {
+      channel = null;
+    }
 
     return () => {
-      void client.removeChannel(channel);
+      if (channel) {
+        try {
+          void client.removeChannel(channel);
+        } catch {
+          // Ignore channel cleanup errors during teardown.
+        }
+      }
     };
   }, [isConfigured, activeConversationId, currentUserId]);
 
@@ -374,8 +405,8 @@ export function MessagingPanel({
       ) : null}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[320px_1fr]">
-        <SurfaceCard className="space-y-3">
-          <div className="flex items-center justify-between gap-2">
+        <SurfaceCard className="min-w-0 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-base font-bold text-[var(--color-text)]">
               {financeCommT.communication.messaging.conversationsTitle}
             </h2>
@@ -384,6 +415,7 @@ export function MessagingPanel({
                 type="button"
                 variant="outline"
                 size="sm"
+                className="shrink-0"
                 onClick={() => {
                   setError(null);
                   setShowNewForm((prev) => !prev);
@@ -394,11 +426,11 @@ export function MessagingPanel({
               </Button>
             ) : null}
           </div>
-          {loading && conversations.length === 0 ? (
+          {loading && safeConversations.length === 0 ? (
             <p className="py-8 text-center text-sm text-[var(--color-text-muted)]">
               {financeCommT.common.loading}
             </p>
-          ) : conversations.length === 0 ? (
+          ) : safeConversations.length === 0 ? (
             <div className="py-8 text-center space-y-2">
               <MessageSquare className="mx-auto h-7 w-7 text-[var(--color-text-muted)]" aria-hidden="true" />
               <p className="text-sm font-semibold text-[var(--color-text)]">
@@ -412,7 +444,7 @@ export function MessagingPanel({
             </div>
           ) : (
             <ul className="space-y-2">
-              {conversations.map((conv) => {
+              {safeConversations.map((conv) => {
                 const isActive = conv.id === activeConversationId;
                 return (
                   <li key={conv.id}>
@@ -426,7 +458,7 @@ export function MessagingPanel({
                           : 'border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text)] hover:bg-[var(--color-surface-muted)]',
                       ].join(' ')}
                     >
-                      <p className="text-sm font-semibold truncate">{conv.subject}</p>
+                      <p className="text-sm font-semibold truncate">{conv.subject ?? ''}</p>
                       <p className="text-xs text-[var(--color-text-muted)]">
                         {financeCommT.communication.messaging.types[conv.conversation_type] ??
                           conv.conversation_type}
@@ -451,10 +483,11 @@ export function MessagingPanel({
             <>
               <div className="border-b border-[var(--color-border)] pb-3">
                 <h2 className="text-base font-bold text-[var(--color-text)]">
-                  {activeConversation.subject}
+                  {activeConversation.subject ?? ''}
                 </h2>
                 <p className="text-xs text-[var(--color-text-muted)]">
-                  {financeCommT.communication.messaging.types[activeConversation.conversation_type]}
+                  {financeCommT.communication.messaging.types[activeConversation.conversation_type] ??
+                    activeConversation.conversation_type}
                 </p>
               </div>
 
@@ -485,34 +518,36 @@ export function MessagingPanel({
                     {financeCommT.communication.messaging.emptyMessages}
                   </p>
                 ) : (
-                  messages.map((msg) => {
-                    const mine = msg.sender_user_id === currentUserId;
-                    return (
-                      <div
-                        key={msg.id}
-                        className={`flex ${mine ? 'justify-end' : 'justify-start'}`}
-                      >
+                  messages
+                    .filter((msg): msg is MessageRecord => Boolean(msg && msg.id))
+                    .map((msg) => {
+                      const mine = msg.sender_user_id === currentUserId;
+                      return (
                         <div
-                          className={[
-                            'max-w-[82%] rounded-[var(--radius-md)] border px-3.5 py-2.5 text-sm',
-                            mine
-                              ? 'border-[var(--color-primary)] bg-[var(--color-primary)] text-[var(--color-primary-contrast)]'
-                              : 'border-[var(--color-border)] bg-[var(--color-surface-inset)] text-[var(--color-text)]',
-                          ].join(' ')}
+                          key={msg.id}
+                          className={`flex ${mine ? 'justify-end' : 'justify-start'}`}
                         >
-                          <p className="whitespace-pre-line">{msg.body}</p>
-                          <p className="mt-1 text-[11px] opacity-80">
-                            {msg.created_at
-                              ? formatMessageTimestamp(
-                                  msg.created_at,
-                                  language === 'ne' ? 'ne-NP' : 'en-US'
-                                )
-                              : ''}
-                          </p>
+                          <div
+                            className={[
+                              'max-w-[82%] rounded-[var(--radius-md)] border px-3.5 py-2.5 text-sm',
+                              mine
+                                ? 'border-[var(--color-primary)] bg-[var(--color-primary)] text-[var(--color-primary-contrast)]'
+                                : 'border-[var(--color-border)] bg-[var(--color-surface-inset)] text-[var(--color-text)]',
+                            ].join(' ')}
+                          >
+                            <p className="whitespace-pre-line">{msg.body ?? ''}</p>
+                            <p className="mt-1 text-[11px] opacity-80">
+                              {msg.created_at
+                                ? formatMessageTimestamp(
+                                    msg.created_at,
+                                    language === 'ne' ? 'ne-NP' : 'en-US'
+                                  )
+                                : ''}
+                            </p>
+                          </div>
                         </div>
-                      </div>
-                    );
-                  })
+                      );
+                    })
                 )}
               </div>
 

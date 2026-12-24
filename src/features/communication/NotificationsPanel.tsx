@@ -104,76 +104,87 @@ export function NotificationsPanel({
           ) : null}
         </div>
 
-        {loading && items.length === 0 ? (
-          <p className="py-10 text-center text-sm text-[var(--color-text-muted)]">
-            {financeCommT.common.loading}
-          </p>
-        ) : items.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-10 text-center space-y-2">
-            <Bell className="h-8 w-8 text-[var(--color-text-muted)]" aria-hidden="true" />
-            <p className="text-sm font-semibold text-[var(--color-text)]">
-              {financeCommT.communication.notifications.emptyTitle}
-            </p>
-            {!isConfigured ? (
-              <p className="text-xs text-[var(--color-text-muted)] max-w-md">
-                {financeCommT.common.connectPrompt}
+        {(() => {
+          const safeItems = Array.isArray(items)
+            ? items.filter((item): item is NotificationRecord => Boolean(item && item.id))
+            : [];
+          if (loading && safeItems.length === 0) {
+            return (
+              <p className="py-10 text-center text-sm text-[var(--color-text-muted)]">
+                {financeCommT.common.loading}
               </p>
-            ) : null}
-          </div>
-        ) : (
-          <ul className="divide-y divide-[var(--color-border)]">
-            {items.map((item) => {
-              const unread = !item.read_at;
-              return (
-                <li
-                  key={item.id}
-                  className={[
-                    'py-3.5 px-3 rounded-[var(--radius-sm)] flex flex-wrap items-start justify-between gap-3',
-                    unread ? 'bg-[var(--color-accent-soft)]' : '',
-                  ].join(' ')}
-                >
-                  <div className="space-y-1 max-w-2xl">
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--color-text-muted)]">
-                      <span className="font-semibold text-[var(--color-text-secondary)]">
-                        {financeCommT.communication.notifications.categories[item.category] ??
-                          item.category}
-                      </span>
-                      <span>·</span>
-                      <span className="font-mono">
-                        {item.created_at
-                          ? `${item.created_at.slice(0, 10)} ${formatMessageTimestamp(
-                              item.created_at,
-                              language === 'ne' ? 'ne-NP' : 'en-US'
-                            )}`
-                          : ''}
-                      </span>
+            );
+          }
+          if (safeItems.length === 0) {
+            return (
+              <div className="flex flex-col items-center justify-center py-10 text-center space-y-2">
+                <Bell className="h-8 w-8 text-[var(--color-text-muted)]" aria-hidden="true" />
+                <p className="text-sm font-semibold text-[var(--color-text)]">
+                  {financeCommT.communication.notifications.emptyTitle}
+                </p>
+                {!isConfigured ? (
+                  <p className="text-xs text-[var(--color-text-muted)] max-w-md">
+                    {financeCommT.common.connectPrompt}
+                  </p>
+                ) : null}
+              </div>
+            );
+          }
+          return (
+            <ul className="divide-y divide-[var(--color-border)]">
+              {safeItems.map((item) => {
+                const unread = !item.read_at;
+                const dateLabel =
+                  typeof item.created_at === 'string' && item.created_at.length > 0
+                    ? `${item.created_at.slice(0, 10)} ${formatMessageTimestamp(
+                        item.created_at,
+                        language === 'ne' ? 'ne-NP' : 'en-US'
+                      )}`
+                    : '';
+                return (
+                  <li
+                    key={item.id}
+                    className={[
+                      'py-3.5 px-3 rounded-[var(--radius-sm)] flex flex-wrap items-start justify-between gap-3',
+                      unread ? 'bg-[var(--color-accent-soft)]' : '',
+                    ].join(' ')}
+                  >
+                    <div className="space-y-1 max-w-2xl">
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--color-text-muted)]">
+                        <span className="font-semibold text-[var(--color-text-secondary)]">
+                          {financeCommT.communication.notifications.categories[item.category] ??
+                            item.category}
+                        </span>
+                        <span>·</span>
+                        <span className="font-mono">{dateLabel}</span>
+                      </div>
+                      <p className="text-sm font-bold text-[var(--color-text)]">{item.title ?? ''}</p>
+                      <p className="text-sm text-[var(--color-text-secondary)]">{item.body ?? ''}</p>
+                      {item.action_url && isSafeAttachmentUrl(item.action_url) ? (
+                        <AppLink
+                          to={item.action_url}
+                          className="inline-flex min-h-[44px] items-center text-xs font-semibold text-[var(--color-primary)] hover:underline"
+                        >
+                          {item.title || item.action_url}
+                        </AppLink>
+                      ) : null}
                     </div>
-                    <p className="text-sm font-bold text-[var(--color-text)]">{item.title}</p>
-                    <p className="text-sm text-[var(--color-text-secondary)]">{item.body}</p>
-                    {item.action_url && isSafeAttachmentUrl(item.action_url) ? (
-                      <AppLink
-                        to={item.action_url}
-                        className="inline-flex min-h-[44px] items-center text-xs font-semibold text-[var(--color-primary)] hover:underline"
+                    {unread ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => void onMarkRead(item.id)}
                       >
-                        {item.title}
-                      </AppLink>
+                        {financeCommT.communication.notifications.markRead}
+                      </Button>
                     ) : null}
-                  </div>
-                  {unread ? (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => void onMarkRead(item.id)}
-                    >
-                      {financeCommT.communication.notifications.markRead}
-                    </Button>
-                  ) : null}
-                </li>
-              );
-            })}
-          </ul>
-        )}
+                  </li>
+                );
+              })}
+            </ul>
+          );
+        })()}
       </SurfaceCard>
     </div>
   );

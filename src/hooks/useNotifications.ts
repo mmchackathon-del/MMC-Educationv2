@@ -72,6 +72,10 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       const rows = await fetchNotifications(userId);
       setItems((prev) => mergeUniqueNotifications(prev, rows));
     } catch (err) {
+      const errMeta = (err ?? {}) as { code?: unknown; message?: unknown };
+      console.warn('[Notifications] Unable to load notifications', {
+        code: typeof errMeta.code === 'string' ? errMeta.code : undefined,
+      });
       setError(sanitizeSupabaseActionError(err, language));
     } finally {
       setLoading(false);
@@ -88,58 +92,77 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       return undefined;
     }
     const client = supabase;
-    const channel = client
-      .channel(`notifications:${userId}`)
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'notifications',
-          filter: `recipient_user_id=eq.${userId}`,
-        },
-        (payload) => {
-          if (payload.eventType === 'DELETE') {
-            const removedId = (payload.old as { id?: string } | undefined)?.id;
-            if (removedId) {
-              setItems((prev) => prev.filter((item) => item.id !== removedId));
+    let channel: ReturnType<typeof client.channel> | null = null;
+    try {
+      channel = client
+        .channel(`notifications:${userId}`)
+        .on(
+          'postgres_changes',
+          {
+            event: '*',
+            schema: 'public',
+            table: 'notifications',
+            filter: `recipient_user_id=eq.${userId}`,
+          },
+          (payload) => {
+            if (payload.eventType === 'DELETE') {
+              const removedId = (payload.old as { id?: string } | undefined)?.id;
+              if (removedId) {
+                setItems((prev) => prev.filter((item) => item.id !== removedId));
+              }
+              return;
             }
-            return;
-          }
-          const next = payload.new as NotificationRecord | undefined;
-          if (!next?.id) {
-            return;
-          }
-          setItems((prev) => mergeUniqueNotifications(prev, [next]));
-          if (
-            payload.eventType === 'INSERT' &&
-            getBrowserNotificationPermission() === 'granted' &&
-            typeof window !== 'undefined' &&
-            typeof window.Notification !== 'undefined'
-          ) {
-            try {
-              new window.Notification(next.title, { body: next.body });
-            } catch {
-              // Ignore browser notification errors in restricted contexts.
+            const next = payload.new as NotificationRecord | undefined;
+            if (!next?.id) {
+              return;
+            }
+            setItems((prev) => mergeUniqueNotifications(prev, [next]));
+            if (
+              payload.eventType === 'INSERT' &&
+              getBrowserNotificationPermission() === 'granted' &&
+              typeof window !== 'undefined' &&
+              typeof window.Notification !== 'undefined'
+            ) {
+              try {
+                new window.Notification(next.title || 'Notification', {
+                  body: next.body || '',
+                });
+              } catch {
+                // Ignore browser notification errors in restricted contexts.
+              }
             }
           }
-        }
-      )
-      .subscribe();
+        )
+        .subscribe();
+    } catch {
+      channel = null;
+    }
 
     return () => {
-      void client.removeChannel(channel);
+      if (channel) {
+        try {
+          void client.removeChannel(channel);
+        } catch {
+          // Ignore channel cleanup errors during teardown.
+        }
+      }
     };
   }, [active, userId]);
 
   const requestBrowserPermission = useCallback(async () => {
-    if (typeof window === 'undefined' || typeof window.Notification === 'undefined') {
-      setPermission('unsupported');
-      return 'unsupported' as const;
+    try {
+      if (typeof window === 'undefined' || typeof window.Notification === 'undefined') {
+        setPermission('unsupported');
+        return 'unsupported' as const;
+      }
+      const next = await window.Notification.requestPermission();
+      setPermission(next);
+      return next;
+    } catch {
+      const fallback = getBrowserNotificationPermission();
+      setPermission(fallback);
+      return fallback;
     }
-    const next = await window.Notification.requestPermission();
-    setPermission(next);
-    return next;
   }, []);
 
   const markRead = useCallback(

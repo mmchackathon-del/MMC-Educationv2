@@ -86,10 +86,25 @@ export function NoticesPanel({
     null
   );
 
+  const safeNotices = useMemo(
+    () =>
+      Array.isArray(notices)
+        ? notices.filter((n): n is NoticeRecord => Boolean(n && typeof n === 'object' && n.id))
+        : [],
+    [notices]
+  );
+  const safeClasses = useMemo(
+    () =>
+      Array.isArray(classes)
+        ? classes.filter((c): c is AcademicClassDetailRecord => Boolean(c && typeof c === 'object' && c.id))
+        : [],
+    [classes]
+  );
+
   // Memoize filtered across renders.
   const filtered = useMemo(
-    () => filterNoticesList(notices, searchQuery, audienceFilter),
-    [notices, searchQuery, audienceFilter]
+    () => filterNoticesList(safeNotices, searchQuery, audienceFilter),
+    [safeNotices, searchQuery, audienceFilter]
   );
 
   const hasActiveFilters = searchQuery.trim().length > 0 || audienceFilter !== 'all';
@@ -214,7 +229,7 @@ export function NoticesPanel({
                   onChange={(e) => setTargetClassId(e.target.value)}
                   options={[
                     { value: '', label: financeCommT.communication.notices.classLabel },
-                    ...classes.map((c) => ({ value: c.id, label: c.name })),
+                    ...safeClasses.map((c) => ({ value: c.id, label: c.name || c.id })),
                   ]}
                 />
               ) : null}
@@ -303,7 +318,7 @@ export function NoticesPanel({
           </div>
         </div>
 
-        {loading && notices.length === 0 ? (
+        {loading && safeNotices.length === 0 ? (
           <p className="py-10 text-center text-sm text-[var(--color-text-muted)]">
             {financeCommT.common.loading}
           </p>
@@ -344,7 +359,7 @@ export function NoticesPanel({
                 >
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="space-y-1">
-                      <h3 className="text-sm font-bold text-[var(--color-text)]">{notice.title}</h3>
+                      <h3 className="text-sm font-bold text-[var(--color-text)]">{notice.title ?? ''}</h3>
                       <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--color-text-muted)]">
                         <span>
                           {financeCommT.communication.audiences[notice.audience] ?? notice.audience}
@@ -399,7 +414,7 @@ export function NoticesPanel({
                     ) : null}
                   </div>
                   <p className="text-sm text-[var(--color-text-secondary)] whitespace-pre-line">
-                    {notice.body}
+                    {notice.body ?? ''}
                   </p>
                   {notice.attachment_url && isSafeAttachmentUrl(notice.attachment_url) ? (
                     <a
