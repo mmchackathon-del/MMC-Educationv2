@@ -640,11 +640,8 @@ export function ProfilePage() {
         )}
       </SurfaceCard>
 
-      {/* Self-service institution browse & verification request for students without active membership */}
-      {profile &&
-      profile.primary_role === 'student' &&
-      user?.id &&
-      (profile.account_status === 'pending' || memberships.every((m) => m.status !== 'active')) ? (
+      {/* Self-service institution browse & verification request for students */}
+      {profile && profile.primary_role === 'student' && user?.id ? (
         <StudentInstitutionVerificationCard
           configured={configured}
           userId={user.id}

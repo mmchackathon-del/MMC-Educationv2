@@ -71,7 +71,11 @@ import {
 } from '../utils/demoFinance';
 import { resolveProfileErrorFeedback } from '../utils/authIdentity';
 import { roundNpr } from '../utils/finance';
-import { canManageFinance, canViewInstitutionFinance } from '../utils/rbac';
+import {
+  canManageFinance,
+  canViewInstitutionFinance,
+  canViewInstitutionsWorkspace,
+} from '../utils/rbac';
 
 /**
  * Type alias defining FinanceTab.
@@ -674,12 +678,21 @@ export default function FinancePage() {
         <AlertBanner tone="warning" title={financeCommT.common.noInstitutionTitle}>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p>{financeCommT.common.noInstitutionBody}</p>
-            <AppLink
-              to="/dashboard/institutions"
-              className="inline-flex min-h-[36px] items-center rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--color-surface)] px-3 text-xs font-semibold text-[var(--color-text)] hover:bg-[var(--color-surface-muted)]"
-            >
-              {financeCommT.common.openInstitutions}
-            </AppLink>
+            {canViewInstitutionsWorkspace(role) ? (
+              <AppLink
+                to="/dashboard/institutions"
+                className="inline-flex min-h-[36px] items-center rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--color-surface)] px-3 text-xs font-semibold text-[var(--color-text)] hover:bg-[var(--color-surface-muted)]"
+              >
+                {financeCommT.common.openInstitutions}
+              </AppLink>
+            ) : (
+              <AppLink
+                to="/dashboard/profile"
+                className="inline-flex min-h-[36px] items-center rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--color-surface)] px-3 text-xs font-semibold text-[var(--color-text)] hover:bg-[var(--color-surface-muted)]"
+              >
+                {authT.guards.goToProfile}
+              </AppLink>
+            )}
           </div>
         </AlertBanner>
       ) : null}

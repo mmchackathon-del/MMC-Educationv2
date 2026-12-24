@@ -1,53 +1,67 @@
 -- =============================================================================
--- MMC Education (Siksha Nepal) — Controlled Demo Data Seed Script
+-- MMC Education (Siksha Nepal) — Controlled Demo Data Seed Script (Phase 2)
 -- File: /supabase/demo/seed.sql
 -- =============================================================================
 -- PURPOSE:
---   Inserts realistic, clearly fictional Nepal education demo records so
---   administrators can test Institutions, Academic Structure, Admissions,
---   Timetables, LMS Courses/Assignments, Examinations Setup, Finance Catalog,
---   Notices, and Superadmin Institution Inquiries.
+--   Inserts realistic, clearly fictional, interconnected Nepal education demo
+--   records covering every supported module of MMC Education so presenters can
+--   demonstrate the platform using the two verified live accounts:
+--     - Superadmin: deepakkarki691@gmail.com
+--                   (02ec02ac-685f-487c-be89-ac7fd350807e)
+--     - Student:    deepak.k.xettri@gmail.com
+--                   (663dd99d-ba99-4735-9c5c-7ec1b75ae5f8)
+--
+--   Structural demo catalog (01–27):
+--     Institutions, settings, academic sessions, departments, classes, sections,
+--     subjects, class-subjects, admission applications (all 5 statuses),
+--     timetable periods & entries, LMS courses/modules/chapters/lessons/
+--     resources/assignments, grading configs/boundaries, examinations/classes/
+--     schedules/components, finance catalog (fee structures, discounts,
+--     scholarships), notices (all 4 statuses), and institution inquiries.
+--
+--   User-bound presentation records (28–46, ONLY when both verified live
+--   accounts exist with expected UUID, email, primary_role, and active status):
+--     - institution_memberships (super_admin linked to DEMO-SVMS-01 strictly
+--       as institution_admin so students can message them; student linked as
+--       student; DEMO-ATC-02 intentionally left un-enrolled for live student
+--       browse/verification demo)
+--     - student_enrollments, attendance_records
+--     - lms_course_enrollments, lms_lesson_progress,
+--       lms_assignment_submissions ('submitted', ready for live grading),
+--       lms_discussions (thread + reply)
+--     - Final Term Exam 2081 — Published (Demo) with student_exam_marks
+--       ('submitted'), exam_results ('pass', GPA 3.80 / A), result_publications
+--     - student_scholarships, student_fee_accounts, fee_installments,
+--       fee_payments, payment_receipts — ALL clearly labeled
+--       [DEMO — NOT A REAL TRANSACTION]
+--     - conversations, conversation_participants, messages, notifications
 --
 -- EXECUTION CONTEXT (IMPORTANT):
 --   - Run MANUALLY inside the Supabase SQL Editor (trusted postgres/admin role).
 --   - Do NOT run through anon/authenticated client APIs and do NOT disable RLS.
 --   - Keep this file outside /supabase/migrations/ (never auto-run on deploy).
---   - Requires migrations 0001 through 0009 (and recommended 0010–0014) applied.
+--   - Requires migrations 0001 through 0015 applied first.
 --
 -- DEMO RECORD IDENTIFICATION & OWNERSHIP:
 --   - Every explicitly inserted row uses a reserved deterministic UUID in the
 --     RFC 4122 v4 namespace: de000000-0000-4000-8000-<12-hex-suffix>.
 --   - Institution codes use unique prefixes: DEMO-SVMS-01, DEMO-ATC-02, DEMO-LCA-03.
---   - All emails use the RFC 2606 reserved domain @example.invalid.
---   - All phones use fictional placeholder ranges (+977-01-55501xx / +977-9800000xxx).
---   - Trigger-created companion rows (public.institution_settings,
---     public.activity_logs) are linked directly to the demo institution UUIDs.
+--   - All fictional emails use the RFC 2606 reserved domain @example.invalid.
+--   - All fictional phones use placeholder ranges (+977-01-55501xx / +977-9800000xxx).
+--   - Trigger-created companion rows (institution_settings, activity_logs,
+--     exam_audit_logs, finance_audit_logs, message notifications) remain strictly
+--     linked to the demo institution UUIDs and de000000-0000-4000-8000-% IDs.
 --
 -- IDEMPOTENCY & SAFETY:
 --   - Wrapped in a single transaction (BEGIN ... COMMIT).
 --   - Uses INSERT ... SELECT ... WHERE NOT EXISTS (...) so re-running never
---     creates duplicates, never overwrites existing rows, and never re-fires
---     BEFORE/AFTER INSERT audit triggers on already-seeded records.
---   - Never inserts into auth.users, never creates fake superadmin privileges,
---     never modifies real users, profiles, roles, or permissions, and never
---     touches existing non-demo institutions or records.
---
--- FEATURES NOT SEEDED (REQUIRE REAL SUPABASE AUTH USERS):
---   Because public.profiles.id REFERENCES auth.users(id) ON DELETE CASCADE and
---   direct inserts into auth.users are unsupported/unsafe, this script does NOT
---   seed rows requiring NOT NULL references to public.profiles(id):
---     - profiles, institution_memberships, student_parent_links
---     - student_enrollments, attendance_records
---     - lms_course_enrollments, lms_lesson_progress, lms_assignment_submissions,
---       lms_discussions
---     - student_exam_marks, exam_results, result_publications
---     - student_scholarships, student_fee_accounts, fee_payments,
---       payment_receipts, fee_refunds
---     - conversations, conversation_participants, messages, notifications
---   To test user-bound workflows (messaging, notifications, LMS discussions,
---   enrollments, marks, manual fee ledger), create dedicated test accounts via
---   the normal /register flow or Supabase Auth UI and assign them to DEMO-SVMS-01
---   or DEMO-ATC-02 from /dashboard/users.
+--     creates duplicates, never overwrites customized rows, and never re-fires
+--     audit triggers on already-seeded records.
+--   - Never inserts into auth.users, never creates fake profiles, never alters
+--     real users' primary_role, account_status, full_name, or email, never
+--     grants super_admin privileges, and never touches non-demo institutions.
+--   - If either verified live account is absent (e.g., staging DB), the
+--     user-bound block emits a NOTICE and skips cleanly without failing.
 -- =============================================================================
 
 BEGIN;
@@ -535,7 +549,7 @@ FROM (VALUES
     NULL::uuid,
     'Grade 10 Mathematics (Demo)', 'DEMO-M10',
     'Core secondary mathematics units covering sets, algebra, geometry, and statistics.',
-    'published'::public.course_status, DATE '2025-04-14', DATE '2026-04-13',
+    'published'::public.course_status, DATE '2025-04-14', NULL::date,
     true, NULL::uuid
   ),
   (
@@ -547,7 +561,7 @@ FROM (VALUES
     NULL::uuid,
     'Grade 10 Science & Technology (Demo)', 'DEMO-S10',
     'Force, pressure, electricity, chemical reactions, and environmental science.',
-    'published'::public.course_status, DATE '2025-04-14', DATE '2026-04-13',
+    'published'::public.course_status, DATE '2025-04-14', NULL::date,
     true, NULL::uuid
   ),
   (
@@ -559,7 +573,7 @@ FROM (VALUES
     NULL::uuid,
     'Grade 11 Physics Lab Preparation (Demo Draft)', 'DEMO-P11',
     'Draft course outline prepared for instructor review before publishing.',
-    'draft'::public.course_status, DATE '2025-05-01', DATE '2026-04-13',
+    'draft'::public.course_status, DATE '2025-05-01', NULL::date,
     true, NULL::uuid
   ),
   (
@@ -571,7 +585,7 @@ FROM (VALUES
     NULL::uuid,
     'Relational Database Systems (Demo)', 'DEMO-IT102',
     'ER modeling, normalization, SQL querying, and access control fundamentals.',
-    'published'::public.course_status, DATE '2026-01-01', DATE '2026-12-31',
+    'published'::public.course_status, DATE '2026-01-01', NULL::date,
     true, NULL::uuid
   )
 ) AS v(
@@ -584,6 +598,17 @@ WHERE NOT EXISTS (
   WHERE existing.id = v.id
      OR (existing.institution_id = v.institution_id AND existing.code = v.code)
 );
+
+-- Keep previously seeded demo courses visible past 2026-04-13 without overwriting custom dates.
+UPDATE public.lms_courses
+SET available_until = NULL
+WHERE id IN (
+  'de000000-0000-4000-8000-110000000001'::uuid,
+  'de000000-0000-4000-8000-110000000002'::uuid,
+  'de000000-0000-4000-8000-110000000003'::uuid,
+  'de000000-0000-4000-8000-110000000004'::uuid
+)
+  AND available_until IN (DATE '2026-04-13', DATE '2026-12-31');
 
 INSERT INTO public.lms_modules (id, institution_id, course_id, title, description, sort_order)
 SELECT v.*
@@ -894,8 +919,8 @@ WHERE NOT EXISTS (SELECT 1 FROM public.exam_assessment_components existing WHERE
 
 -- -----------------------------------------------------------------------------
 -- 10. Finance Catalog (Fee Structures, Discounts & Scholarships — NPR only)
---     Does NOT seed student_fee_accounts, fee_payments, receipts, or refunds
---     because those require real student profiles and live manual verification.
+--     Student-bound ledger rows are seeded conditionally in Section 13 below
+--     and explicitly labeled [DEMO — NOT A REAL TRANSACTION].
 -- -----------------------------------------------------------------------------
 INSERT INTO public.fee_structures (
   id, institution_id, academic_session_id, class_id, name, category,
@@ -1031,6 +1056,721 @@ FROM (VALUES
 ) AS v(id, full_name, institution_name, email, phone, role, message, status, reviewed_by, reviewed_at)
 WHERE NOT EXISTS (SELECT 1 FROM public.institution_inquiries existing WHERE existing.id = v.id);
 
+-- -----------------------------------------------------------------------------
+-- 13. Phase 2 User-Bound Interconnected Presentation Data (Prefixes 28–46)
+--     Strictly guarded on the two verified live accounts (never modifies
+--     profiles.primary_role, account_status, full_name, or email).
+--     Leaves DEMO-ATC-02 (010000000002) un-enrolled so the student can also
+--     demonstrate browsing another active institution and submitting a live
+--     verification request from /dashboard/profile.
+-- -----------------------------------------------------------------------------
+DO $$
+DECLARE
+  v_super_id   constant uuid := '02ec02ac-685f-487c-be89-ac7fd350807e'::uuid;
+  v_student_id constant uuid := '663dd99d-ba99-4735-9c5c-7ec1b75ae5f8'::uuid;
+  v_svms_id    constant uuid := 'de000000-0000-4000-8000-010000000001'::uuid;
+  v_sess_2081  constant uuid := 'de000000-0000-4000-8000-020000000001'::uuid;
+  v_sess_2082  constant uuid := 'de000000-0000-4000-8000-020000000002'::uuid;
+  v_cls_g10    constant uuid := 'de000000-0000-4000-8000-040000000002'::uuid;
+  v_sec_g10a   constant uuid := 'de000000-0000-4000-8000-050000000003'::uuid;
+  v_sub_math   constant uuid := 'de000000-0000-4000-8000-060000000001'::uuid;
+  v_sub_sci    constant uuid := 'de000000-0000-4000-8000-060000000002'::uuid;
+  v_course_m10 constant uuid := 'de000000-0000-4000-8000-110000000001'::uuid;
+  v_course_s10 constant uuid := 'de000000-0000-4000-8000-110000000002'::uuid;
+  v_grad_cfg   constant uuid := 'de000000-0000-4000-8000-170000000001'::uuid;
+  v_exam_pub   constant uuid := 'de000000-0000-4000-8000-190000000004'::uuid;
+  v_super_ok   boolean := false;
+  v_student_ok boolean := false;
+BEGIN
+  SELECT EXISTS (
+    SELECT 1 FROM public.profiles
+    WHERE id = v_super_id
+      AND lower(email) = 'deepakkarki691@gmail.com'
+      AND primary_role = 'super_admin'::public.app_role
+      AND account_status = 'active'::public.account_status
+  ) INTO v_super_ok;
+
+  SELECT EXISTS (
+    SELECT 1 FROM public.profiles
+    WHERE id = v_student_id
+      AND lower(email) = 'deepak.k.xettri@gmail.com'
+      AND primary_role = 'student'::public.app_role
+      AND account_status = 'active'::public.account_status
+  ) INTO v_student_ok;
+
+  IF NOT (v_super_ok AND v_student_ok) THEN
+    RAISE NOTICE
+      'Skipping Section 13 user-bound demo records (super_admin_ok=%, student_ok=%). Structural demo catalog (01–27) was still seeded cleanly.',
+      v_super_ok, v_student_ok;
+    RETURN;
+  END IF;
+
+  -- 13.1 Institution Memberships (Prefix 28)
+  --      Note: global super_admin is assigned institution_admin inside DEMO-SVMS-01
+  --      (strictly narrower than global super_admin) so the student can discover and
+  --      message them under migration 0013's messaging role rule.
+  INSERT INTO public.institution_memberships (
+    id, user_id, institution_id, role_key, status,
+    student_id_number, class_name, section_name,
+    employee_id, qualifications, subjects, employment_info, admin_notes
+  )
+  SELECT v.*
+  FROM (VALUES
+    (
+      'de000000-0000-4000-8000-280000000001'::uuid,
+      v_super_id,
+      v_svms_id,
+      'institution_admin'::public.app_role,
+      'active'::public.membership_status,
+      NULL::text, NULL::text, NULL::text,
+      'DEMO-EMP-001',
+      'M.Ed. Educational Leadership (Demo)',
+      ARRAY['Mathematics', 'School Administration']::text[],
+      'Demo Institutional Administrator (Presentation Environment)',
+      'Seeded by /supabase/demo/seed.sql. Safe to remove via cleanup.sql.'
+    ),
+    (
+      'de000000-0000-4000-8000-280000000002'::uuid,
+      v_student_id,
+      v_svms_id,
+      'student'::public.app_role,
+      'active'::public.membership_status,
+      'DEMO-SVMS-G10-001',
+      'Grade 10',
+      'A',
+      NULL::text, NULL::text, '{}'::text[], NULL::text,
+      'Seeded by /supabase/demo/seed.sql. Safe to remove via cleanup.sql.'
+    )
+  ) AS v(
+    id, user_id, institution_id, role_key, status,
+    student_id_number, class_name, section_name,
+    employee_id, qualifications, subjects, employment_info, admin_notes
+  )
+  WHERE NOT EXISTS (
+    SELECT 1 FROM public.institution_memberships existing
+    WHERE existing.id = v.id
+       OR (
+         existing.user_id = v.user_id
+         AND existing.institution_id = v.institution_id
+         AND existing.role_key = v.role_key
+       )
+  );
+
+  -- Link staff ownership fields on DEMO-SVMS-01 structural rows ONLY where currently NULL.
+  UPDATE public.departments
+  SET head_user_id = v_super_id
+  WHERE institution_id = v_svms_id
+    AND id::text LIKE 'de000000-0000-4000-8000-03%'
+    AND head_user_id IS NULL;
+
+  UPDATE public.academic_classes
+  SET class_teacher_id = v_super_id
+  WHERE id = v_cls_g10
+    AND class_teacher_id IS NULL;
+
+  UPDATE public.class_sections
+  SET class_teacher_id = v_super_id
+  WHERE id = v_sec_g10a
+    AND class_teacher_id IS NULL;
+
+  UPDATE public.class_subjects
+  SET teacher_user_id = v_super_id
+  WHERE institution_id = v_svms_id
+    AND id::text LIKE 'de000000-0000-4000-8000-07%'
+    AND teacher_user_id IS NULL;
+
+  UPDATE public.timetable_entries
+  SET teacher_user_id = v_super_id
+  WHERE institution_id = v_svms_id
+    AND id::text LIKE 'de000000-0000-4000-8000-10%'
+    AND teacher_user_id IS NULL;
+
+  UPDATE public.lms_courses
+  SET instructor_id = v_super_id,
+      created_by = COALESCE(created_by, v_super_id)
+  WHERE institution_id = v_svms_id
+    AND id IN (v_course_m10, v_course_s10, 'de000000-0000-4000-8000-110000000003'::uuid)
+    AND instructor_id IS NULL;
+
+  -- 13.2 Student Enrollment (Prefix 29)
+  INSERT INTO public.student_enrollments (
+    id, institution_id, session_id, student_user_id, class_id, section_id,
+    student_id_number, roll_number, enrollment_date, status, notes
+  )
+  SELECT
+    'de000000-0000-4000-8000-290000000001'::uuid,
+    v_svms_id,
+    v_sess_2082,
+    v_student_id,
+    v_cls_g10,
+    v_sec_g10a,
+    'DEMO-SVMS-G10-001',
+    1,
+    DATE '2025-04-14',
+    'active'::public.enrollment_status,
+    'Demo Grade 10 Section A enrollment for presentation walkthrough.'
+  WHERE NOT EXISTS (
+    SELECT 1 FROM public.student_enrollments existing
+    WHERE existing.id = 'de000000-0000-4000-8000-290000000001'::uuid
+       OR (existing.institution_id = v_svms_id AND existing.student_id_number = 'DEMO-SVMS-G10-001')
+       OR (existing.institution_id = v_svms_id AND existing.session_id = v_sess_2082 AND existing.student_user_id = v_student_id AND existing.status = 'active')
+  );
+
+  -- 13.3 Daily Attendance Records (Prefix 30 — present, late, absent, excused)
+  INSERT INTO public.attendance_records (
+    id, institution_id, session_id, class_id, section_id, subject_id,
+    student_user_id, enrollment_id, attendance_date, bs_date_label,
+    status, marked_by, remarks
+  )
+  SELECT v.*
+  FROM (VALUES
+    ('de000000-0000-4000-8000-300000000001'::uuid, v_svms_id, v_sess_2082, v_cls_g10, v_sec_g10a, NULL::uuid, v_student_id, 'de000000-0000-4000-8000-290000000001'::uuid, DATE '2025-07-06', '2082-03-22 BS', 'present'::public.attendance_status, v_super_id, 'On time (Demo)'),
+    ('de000000-0000-4000-8000-300000000002'::uuid, v_svms_id, v_sess_2082, v_cls_g10, v_sec_g10a, NULL::uuid, v_student_id, 'de000000-0000-4000-8000-290000000001'::uuid, DATE '2025-07-07', '2082-03-23 BS', 'present'::public.attendance_status, v_super_id, 'On time (Demo)'),
+    ('de000000-0000-4000-8000-300000000003'::uuid, v_svms_id, v_sess_2082, v_cls_g10, v_sec_g10a, NULL::uuid, v_student_id, 'de000000-0000-4000-8000-290000000001'::uuid, DATE '2025-07-08', '2082-03-24 BS', 'late'::public.attendance_status,    v_super_id, 'Arrived 10 minutes late due to traffic (Demo)'),
+    ('de000000-0000-4000-8000-300000000004'::uuid, v_svms_id, v_sess_2082, v_cls_g10, v_sec_g10a, NULL::uuid, v_student_id, 'de000000-0000-4000-8000-290000000001'::uuid, DATE '2025-07-09', '2082-03-25 BS', 'present'::public.attendance_status, v_super_id, 'On time (Demo)'),
+    ('de000000-0000-4000-8000-300000000005'::uuid, v_svms_id, v_sess_2082, v_cls_g10, v_sec_g10a, NULL::uuid, v_student_id, 'de000000-0000-4000-8000-290000000001'::uuid, DATE '2025-07-10', '2082-03-26 BS', 'excused'::public.attendance_status, v_super_id, 'Approved medical note submitted (Demo)'),
+    ('de000000-0000-4000-8000-300000000006'::uuid, v_svms_id, v_sess_2082, v_cls_g10, v_sec_g10a, NULL::uuid, v_student_id, 'de000000-0000-4000-8000-290000000001'::uuid, DATE '2025-07-13', '2082-03-29 BS', 'present'::public.attendance_status, v_super_id, 'Present for Science lab review (Demo)'),
+    ('de000000-0000-4000-8000-300000000007'::uuid, v_svms_id, v_sess_2082, v_cls_g10, v_sec_g10a, NULL::uuid, v_student_id, 'de000000-0000-4000-8000-290000000001'::uuid, DATE '2025-07-14', '2082-03-30 BS', 'absent'::public.attendance_status,  v_super_id, 'Unexcused absence sample entry (Demo)')
+  ) AS v(
+    id, institution_id, session_id, class_id, section_id, subject_id,
+    student_user_id, enrollment_id, attendance_date, bs_date_label,
+    status, marked_by, remarks
+  )
+  WHERE NOT EXISTS (
+    SELECT 1 FROM public.attendance_records existing
+    WHERE existing.id = v.id
+       OR (
+         existing.class_id = v.class_id
+         AND existing.subject_id IS NULL
+         AND existing.student_user_id = v.student_user_id
+         AND existing.attendance_date = v.attendance_date
+       )
+  );
+
+  -- 13.4 LMS Enrollments, Lesson Progress, Assignment Submission & Discussions (Prefixes 31–34)
+  INSERT INTO public.lms_course_enrollments (
+    id, institution_id, course_id, student_user_id, enrolled_at, last_lesson_id
+  )
+  SELECT v.*
+  FROM (VALUES
+    ('de000000-0000-4000-8000-310000000001'::uuid, v_svms_id, v_course_m10, v_student_id, TIMESTAMPTZ '2025-04-15 10:00:00+05:45', 'de000000-0000-4000-8000-140000000002'::uuid),
+    ('de000000-0000-4000-8000-310000000002'::uuid, v_svms_id, v_course_s10, v_student_id, TIMESTAMPTZ '2025-04-15 10:05:00+05:45', 'de000000-0000-4000-8000-140000000003'::uuid)
+  ) AS v(id, institution_id, course_id, student_user_id, enrolled_at, last_lesson_id)
+  WHERE NOT EXISTS (
+    SELECT 1 FROM public.lms_course_enrollments existing
+    WHERE existing.id = v.id
+       OR (existing.course_id = v.course_id AND existing.student_user_id = v.student_user_id)
+  );
+
+  INSERT INTO public.lms_lesson_progress (
+    id, institution_id, course_id, lesson_id, student_user_id,
+    is_completed, completed_at, last_accessed_at
+  )
+  SELECT v.*
+  FROM (VALUES
+    ('de000000-0000-4000-8000-320000000001'::uuid, v_svms_id, v_course_m10, 'de000000-0000-4000-8000-140000000001'::uuid, v_student_id, true,  TIMESTAMPTZ '2025-07-02 18:15:00+05:45', TIMESTAMPTZ '2025-07-02 18:15:00+05:45'),
+    ('de000000-0000-4000-8000-320000000002'::uuid, v_svms_id, v_course_m10, 'de000000-0000-4000-8000-140000000002'::uuid, v_student_id, true,  TIMESTAMPTZ '2025-07-04 19:00:00+05:45', TIMESTAMPTZ '2025-07-04 19:00:00+05:45'),
+    ('de000000-0000-4000-8000-320000000003'::uuid, v_svms_id, v_course_s10, 'de000000-0000-4000-8000-140000000003'::uuid, v_student_id, false, NULL::timestamptz,                         TIMESTAMPTZ '2025-07-05 17:30:00+05:45')
+  ) AS v(id, institution_id, course_id, lesson_id, student_user_id, is_completed, completed_at, last_accessed_at)
+  WHERE NOT EXISTS (
+    SELECT 1 FROM public.lms_lesson_progress existing
+    WHERE existing.id = v.id
+       OR (existing.lesson_id = v.lesson_id AND existing.student_user_id = v.student_user_id)
+  );
+
+  -- NOTE: trg_protect_submission_grading strips grades when auth.uid() is NULL
+  -- (inside SQL Editor), so seed with status = 'submitted' ready for live grading.
+  INSERT INTO public.lms_assignment_submissions (
+    id, institution_id, course_id, assignment_id, student_user_id,
+    answer_text, attempt_number, status, submitted_at
+  )
+  SELECT
+    'de000000-0000-4000-8000-330000000001'::uuid,
+    v_svms_id,
+    v_course_m10,
+    'de000000-0000-4000-8000-160000000001'::uuid,
+    v_student_id,
+    '[DEMO SUBMISSION] Completed all five Venn diagram survey cardinality problems showing step-by-step region counts and union/intersection checks. Ready for live instructor grading during presentation.',
+    1,
+    'submitted'::public.submission_status,
+    TIMESTAMPTZ '2025-07-06 16:40:00+05:45'
+  WHERE NOT EXISTS (
+    SELECT 1 FROM public.lms_assignment_submissions existing
+    WHERE existing.id = 'de000000-0000-4000-8000-330000000001'::uuid
+       OR (existing.assignment_id = 'de000000-0000-4000-8000-160000000001'::uuid AND existing.student_user_id = v_student_id)
+  );
+
+  INSERT INTO public.lms_discussions (
+    id, institution_id, course_id, parent_id, author_user_id, title, body, is_pinned, created_at
+  )
+  SELECT v.*
+  FROM (VALUES
+    (
+      'de000000-0000-4000-8000-340000000001'::uuid,
+      v_svms_id, v_course_m10, NULL::uuid, v_super_id,
+      'Welcome & Sets Q&A Thread (Demo)',
+      'Please post any questions about two-set or three-set Venn diagram word problems before the upcoming term review.',
+      true, TIMESTAMPTZ '2025-07-01 09:30:00+05:45'
+    ),
+    (
+      'de000000-0000-4000-8000-340000000002'::uuid,
+      v_svms_id, v_course_m10, 'de000000-0000-4000-8000-340000000001'::uuid, v_student_id,
+      NULL::text,
+      'Thank you! Could we review how to handle respondents who picked none of the three clubs in Question 4?',
+      false, TIMESTAMPTZ '2025-07-02 18:25:00+05:45'
+    )
+  ) AS v(id, institution_id, course_id, parent_id, author_user_id, title, body, is_pinned, created_at)
+  WHERE NOT EXISTS (SELECT 1 FROM public.lms_discussions existing WHERE existing.id = v.id);
+
+  -- 13.5 Published Demo Examination + Marks + Results + Publication (Prefixes 19/20/21 + 35–37)
+  --      Trigger-safe order inside SQL Editor (auth.uid() is NULL):
+  --        1) Insert exam 190000000004 as 'marks_entry'
+  --        2) Insert marks as 'submitted' (NOT 'approved'/'locked')
+  --        3) Insert published exam_results + result_publications
+  --        4) Transition exam 190000000004 status to 'published'
+  INSERT INTO public.examinations (
+    id, institution_id, academic_session_id, grading_config_id, name,
+    exam_type, description, start_date, end_date, notice_title, notice_body,
+    notice_published_at, enable_ranking, status, created_by
+  )
+  SELECT
+    v_exam_pub,
+    v_svms_id,
+    v_sess_2081,
+    v_grad_cfg,
+    'Final Term Examination 2081 — Published (Demo)',
+    'final'::public.exam_type,
+    'Completed sample examination with published student result and GPA report.',
+    DATE '2025-03-20', DATE '2025-03-28',
+    'Final Term 2081 Results Published (Demo)',
+    'Sample published results are now viewable in Examinations > Results.',
+    TIMESTAMPTZ '2025-04-09 09:45:00+05:45',
+    false,
+    'marks_entry'::public.exam_status,
+    v_super_id
+  WHERE NOT EXISTS (SELECT 1 FROM public.examinations existing WHERE existing.id = v_exam_pub);
+
+  INSERT INTO public.exam_classes (id, institution_id, examination_id, class_id, section_id)
+  SELECT
+    'de000000-0000-4000-8000-200000000004'::uuid,
+    v_svms_id, v_exam_pub, v_cls_g10, v_sec_g10a
+  WHERE NOT EXISTS (
+    SELECT 1 FROM public.exam_classes existing
+    WHERE existing.id = 'de000000-0000-4000-8000-200000000004'::uuid
+       OR (existing.examination_id = v_exam_pub AND existing.class_id = v_cls_g10 AND existing.section_id IS NOT DISTINCT FROM v_sec_g10a)
+  );
+
+  INSERT INTO public.exam_schedules (
+    id, institution_id, examination_id, class_id, section_id, subject_id,
+    exam_date, start_time, end_time, room_label,
+    theory_full_marks, theory_pass_marks, practical_full_marks, practical_pass_marks,
+    credit_hours, instructions
+  )
+  SELECT v.*
+  FROM (VALUES
+    ('de000000-0000-4000-8000-210000000004'::uuid, v_svms_id, v_exam_pub, v_cls_g10, v_sec_g10a, v_sub_math, DATE '2025-03-20', TIME '10:30', TIME '13:30', 'Hall A', 75.00, 27.00, 25.00, 10.00, 5.00, 'Final term mathematics paper (Demo).'),
+    ('de000000-0000-4000-8000-210000000005'::uuid, v_svms_id, v_exam_pub, v_cls_g10, v_sec_g10a, v_sub_sci,  DATE '2025-03-23', TIME '10:30', TIME '13:30', 'Hall A', 75.00, 27.00, 25.00, 10.00, 5.00, 'Final term science & lab practical (Demo).')
+  ) AS v(
+    id, institution_id, examination_id, class_id, section_id, subject_id,
+    exam_date, start_time, end_time, room_label,
+    theory_full_marks, theory_pass_marks, practical_full_marks, practical_pass_marks,
+    credit_hours, instructions
+  )
+  WHERE NOT EXISTS (
+    SELECT 1 FROM public.exam_schedules existing
+    WHERE existing.id = v.id
+       OR (existing.examination_id = v.examination_id AND existing.class_id = v.class_id AND existing.subject_id = v.subject_id AND existing.section_id IS NOT DISTINCT FROM v.section_id)
+  );
+
+  -- Insert marks for the published demo exam only while it is still 'marks_entry'.
+  IF EXISTS (
+    SELECT 1 FROM public.examinations
+    WHERE id = v_exam_pub AND status = 'marks_entry'::public.exam_status
+  ) THEN
+    INSERT INTO public.student_exam_marks (
+      id, institution_id, examination_id, exam_schedule_id, class_id, subject_id,
+      student_user_id, theory_marks, practical_marks, is_absent, remarks, status, entered_by
+    )
+    SELECT v.*
+    FROM (VALUES
+      ('de000000-0000-4000-8000-350000000001'::uuid, v_svms_id, v_exam_pub, 'de000000-0000-4000-8000-210000000004'::uuid, v_cls_g10, v_sub_math, v_student_id, 64.00, 23.00, false, 'Strong analytical work (Demo).', 'submitted'::public.marks_status, v_super_id),
+      ('de000000-0000-4000-8000-350000000002'::uuid, v_svms_id, v_exam_pub, 'de000000-0000-4000-8000-210000000005'::uuid, v_cls_g10, v_sub_sci,  v_student_id, 68.00, 24.00, false, 'Excellent lab report & theory (Demo).', 'submitted'::public.marks_status, v_super_id)
+    ) AS v(
+      id, institution_id, examination_id, exam_schedule_id, class_id, subject_id,
+      student_user_id, theory_marks, practical_marks, is_absent, remarks, status, entered_by
+    )
+    WHERE NOT EXISTS (
+      SELECT 1 FROM public.student_exam_marks existing
+      WHERE existing.id = v.id
+         OR (existing.exam_schedule_id = v.exam_schedule_id AND existing.student_user_id = v.student_user_id)
+    );
+  END IF;
+
+  -- Also seed submitted marks for active marks_entry exam 190000000001 (First Term 2082).
+  IF EXISTS (
+    SELECT 1 FROM public.examinations
+    WHERE id = 'de000000-0000-4000-8000-190000000001'::uuid
+      AND status = 'marks_entry'::public.exam_status
+  ) THEN
+    INSERT INTO public.student_exam_marks (
+      id, institution_id, examination_id, exam_schedule_id, class_id, subject_id,
+      student_user_id, theory_marks, practical_marks, is_absent, remarks, status, entered_by
+    )
+    SELECT v.*
+    FROM (VALUES
+      ('de000000-0000-4000-8000-350000000003'::uuid, v_svms_id, 'de000000-0000-4000-8000-190000000001'::uuid, 'de000000-0000-4000-8000-210000000001'::uuid, v_cls_g10, v_sub_math, v_student_id, 60.00, 22.00, false, 'Awaiting principal review & publication (Demo).', 'submitted'::public.marks_status, v_super_id),
+      ('de000000-0000-4000-8000-350000000004'::uuid, v_svms_id, 'de000000-0000-4000-8000-190000000001'::uuid, 'de000000-0000-4000-8000-210000000002'::uuid, v_cls_g10, v_sub_sci,  v_student_id, 65.00, 23.00, false, 'Consistent practical performance (Demo).', 'submitted'::public.marks_status, v_super_id)
+    ) AS v(
+      id, institution_id, examination_id, exam_schedule_id, class_id, subject_id,
+      student_user_id, theory_marks, practical_marks, is_absent, remarks, status, entered_by
+    )
+    WHERE NOT EXISTS (
+      SELECT 1 FROM public.student_exam_marks existing
+      WHERE existing.id = v.id
+         OR (existing.exam_schedule_id = v.exam_schedule_id AND existing.student_user_id = v.student_user_id)
+    );
+  END IF;
+
+  INSERT INTO public.exam_results (
+    id, institution_id, examination_id, class_id, section_id, student_user_id,
+    total_full_marks, total_obtained_marks, percentage, gpa, overall_grade,
+    result_status, class_rank, subject_count, passed_subjects, failed_subjects,
+    attendance_present, attendance_total, teacher_remarks, principal_remarks,
+    source_hash, is_published, processed_at, published_at
+  )
+  SELECT
+    'de000000-0000-4000-8000-360000000001'::uuid,
+    v_svms_id, v_exam_pub, v_cls_g10, v_sec_g10a, v_student_id,
+    200.00, 179.00, 89.50, 3.80, 'A',
+    'pass'::public.result_status, 1, 2, 2, 0,
+    5, 7,
+    'Commendable progress in Mathematics and Science (Demo).',
+    'Approved for Grade 10 session 2082 BS (Demo).',
+    md5('demo-result-190000000004-student-math87-sci92'),
+    true,
+    TIMESTAMPTZ '2025-04-08 14:30:00+05:45',
+    TIMESTAMPTZ '2025-04-09 10:00:00+05:45'
+  WHERE NOT EXISTS (
+    SELECT 1 FROM public.exam_results existing
+    WHERE existing.id = 'de000000-0000-4000-8000-360000000001'::uuid
+       OR (existing.examination_id = v_exam_pub AND existing.student_user_id = v_student_id)
+  );
+
+  INSERT INTO public.result_publications (
+    id, institution_id, examination_id, published_by, published_at,
+    student_count, pass_count, fail_count, notes
+  )
+  SELECT
+    'de000000-0000-4000-8000-370000000001'::uuid,
+    v_svms_id, v_exam_pub, v_super_id,
+    TIMESTAMPTZ '2025-04-09 10:00:00+05:45',
+    1, 1, 0,
+    'Demo published final term result for presentation walkthrough.'
+  WHERE NOT EXISTS (
+    SELECT 1 FROM public.result_publications existing
+    WHERE existing.id = 'de000000-0000-4000-8000-370000000001'::uuid
+       OR existing.examination_id = v_exam_pub
+  );
+
+  -- Transition exam 190000000004 to 'published' now that marks & results are in place.
+  UPDATE public.examinations
+  SET status = 'published'::public.exam_status,
+      approved_by = v_super_id,
+      approved_at = TIMESTAMPTZ '2025-04-08 15:00:00+05:45',
+      result_published_at = TIMESTAMPTZ '2025-04-09 10:00:00+05:45'
+  WHERE id = v_exam_pub
+    AND status = 'marks_entry'::public.exam_status;
+
+  -- 13.6 Student Scholarships (Prefix 38)
+  INSERT INTO public.student_scholarships (
+    id, institution_id, scholarship_id, student_user_id, academic_session_id,
+    status, approved_by, approved_at, notes
+  )
+  SELECT
+    'de000000-0000-4000-8000-380000000001'::uuid,
+    v_svms_id,
+    'de000000-0000-4000-8000-250000000001'::uuid,
+    v_student_id,
+    v_sess_2082,
+    'approved',
+    v_super_id,
+    TIMESTAMPTZ '2025-04-16 11:00:00+05:45',
+    '[DEMO — NOT A REAL TRANSACTION] 50% academic merit tuition concession.'
+  WHERE NOT EXISTS (
+    SELECT 1 FROM public.student_scholarships existing
+    WHERE existing.id = 'de000000-0000-4000-8000-380000000001'::uuid
+       OR (
+         existing.institution_id = v_svms_id
+         AND existing.scholarship_id = 'de000000-0000-4000-8000-250000000001'::uuid
+         AND existing.student_user_id = v_student_id
+       )
+  );
+
+  -- 13.7 Student Fee Accounts, Installments, Payments & Receipts (Prefixes 39–42)
+  --      ALL rows are clearly labeled [DEMO — NOT A REAL TRANSACTION].
+  INSERT INTO public.student_fee_accounts (
+    id, institution_id, student_user_id, fee_structure_id, academic_session_id,
+    class_id, title, category, base_amount_npr, discount_id, discount_amount_npr,
+    scholarship_id, scholarship_amount_npr, net_amount_npr, paid_amount_npr,
+    refunded_amount_npr, currency, due_date, status, notes, created_by
+  )
+  SELECT v.*
+  FROM (VALUES
+    (
+      'de000000-0000-4000-8000-390000000001'::uuid,
+      v_svms_id, v_student_id, 'de000000-0000-4000-8000-230000000002'::uuid, v_sess_2082, v_cls_g10,
+      '[DEMO — NOT A REAL TRANSACTION] Grade 10 First Term Exam Fee',
+      'examination'::public.fee_category,
+      1200.00, NULL::uuid, 0.00, NULL::uuid, 0.00,
+      1200.00, 1200.00, 0.00, 'NPR', DATE '2025-07-05',
+      'paid'::public.fee_account_status,
+      '[DEMO — NOT A REAL TRANSACTION] Sample settled examination fee account.',
+      v_super_id
+    ),
+    (
+      'de000000-0000-4000-8000-390000000002'::uuid,
+      v_svms_id, v_student_id, 'de000000-0000-4000-8000-230000000001'::uuid, v_sess_2082, v_cls_g10,
+      '[DEMO — NOT A REAL TRANSACTION] Grade 10 Tuition — Baisakh & Jestha',
+      'tuition'::public.fee_category,
+      9000.00, NULL::uuid, 0.00, 'de000000-0000-4000-8000-250000000001'::uuid, 4500.00,
+      4500.00, 2250.00, 0.00, 'NPR', DATE '2025-07-15',
+      'partial'::public.fee_account_status,
+      '[DEMO — NOT A REAL TRANSACTION] 50% merit scholarship applied; Installment 2 voucher awaits live verification.',
+      v_super_id
+    ),
+    (
+      'de000000-0000-4000-8000-390000000003'::uuid,
+      v_svms_id, v_student_id, 'de000000-0000-4000-8000-230000000003'::uuid, v_sess_2082, v_cls_g10,
+      '[DEMO — NOT A REAL TRANSACTION] School Bus Transport — Ashadh',
+      'transportation'::public.fee_category,
+      2200.00, NULL::uuid, 0.00, NULL::uuid, 0.00,
+      2200.00, 0.00, 0.00, 'NPR', DATE '2025-07-30',
+      'pending'::public.fee_account_status,
+      '[DEMO — NOT A REAL TRANSACTION] Optional sample pending transport fee.',
+      v_super_id
+    )
+  ) AS v(
+    id, institution_id, student_user_id, fee_structure_id, academic_session_id,
+    class_id, title, category, base_amount_npr, discount_id, discount_amount_npr,
+    scholarship_id, scholarship_amount_npr, net_amount_npr, paid_amount_npr,
+    refunded_amount_npr, currency, due_date, status, notes, created_by
+  )
+  WHERE NOT EXISTS (SELECT 1 FROM public.student_fee_accounts existing WHERE existing.id = v.id);
+
+  INSERT INTO public.fee_installments (
+    id, institution_id, fee_account_id, installment_number, label,
+    amount_npr, paid_amount_npr, due_date, status
+  )
+  SELECT v.*
+  FROM (VALUES
+    ('de000000-0000-4000-8000-400000000001'::uuid, v_svms_id, 'de000000-0000-4000-8000-390000000002'::uuid, 1, 'Installment 1 — Baisakh [DEMO — NOT A REAL TRANSACTION]', 2250.00, 2250.00, DATE '2025-05-15', 'paid'::public.installment_status),
+    ('de000000-0000-4000-8000-400000000002'::uuid, v_svms_id, 'de000000-0000-4000-8000-390000000002'::uuid, 2, 'Installment 2 — Jestha [DEMO — NOT A REAL TRANSACTION]',  2250.00,    0.00, DATE '2025-07-15', 'pending'::public.installment_status)
+  ) AS v(id, institution_id, fee_account_id, installment_number, label, amount_npr, paid_amount_npr, due_date, status)
+  WHERE NOT EXISTS (
+    SELECT 1 FROM public.fee_installments existing
+    WHERE existing.id = v.id
+       OR (existing.fee_account_id = v.fee_account_id AND existing.installment_number = v.installment_number)
+  );
+
+  INSERT INTO public.fee_payments (
+    id, institution_id, fee_account_id, installment_id, student_user_id,
+    amount_npr, currency, method, status, idempotency_key,
+    transaction_reference, signature_verified, paid_at,
+    recorded_by, verified_by, verified_at, notes
+  )
+  SELECT v.*
+  FROM (VALUES
+    (
+      'de000000-0000-4000-8000-410000000001'::uuid,
+      v_svms_id, 'de000000-0000-4000-8000-390000000001'::uuid, NULL::uuid, v_student_id,
+      1200.00, 'NPR', 'cash'::public.payment_method, 'completed'::public.payment_status,
+      'demo-phase2-exam-fee-cash-0001', 'DEMO-CASH-2082-001', false,
+      TIMESTAMPTZ '2025-07-02 11:15:00+05:45',
+      v_super_id, v_super_id, TIMESTAMPTZ '2025-07-02 11:15:00+05:45',
+      '[DEMO — NOT A REAL TRANSACTION] Sample counter cash exam fee payment.'
+    ),
+    (
+      'de000000-0000-4000-8000-410000000002'::uuid,
+      v_svms_id, 'de000000-0000-4000-8000-390000000002'::uuid, 'de000000-0000-4000-8000-400000000001'::uuid, v_student_id,
+      2250.00, 'NPR', 'cash'::public.payment_method, 'completed'::public.payment_status,
+      'demo-phase2-tuition-inst1-0002', 'DEMO-CASH-2082-002', false,
+      TIMESTAMPTZ '2025-05-12 10:30:00+05:45',
+      v_super_id, v_super_id, TIMESTAMPTZ '2025-05-12 10:30:00+05:45',
+      '[DEMO — NOT A REAL TRANSACTION] Sample counter payment for Installment 1.'
+    ),
+    (
+      'de000000-0000-4000-8000-410000000003'::uuid,
+      v_svms_id, 'de000000-0000-4000-8000-390000000002'::uuid, 'de000000-0000-4000-8000-400000000002'::uuid, v_student_id,
+      2250.00, 'NPR', 'bank_transfer'::public.payment_method, 'awaiting_verification'::public.payment_status,
+      'demo-phase2-tuition-inst2-0003', 'DEMO-VOUCHER-2082-003', false,
+      TIMESTAMPTZ '2025-07-06 14:20:00+05:45',
+      v_super_id, NULL::uuid, NULL::timestamptz,
+      '[DEMO — NOT A REAL TRANSACTION] Sample pending bank voucher ready for admin verification in Finance.'
+    )
+  ) AS v(
+    id, institution_id, fee_account_id, installment_id, student_user_id,
+    amount_npr, currency, method, status, idempotency_key,
+    transaction_reference, signature_verified, paid_at,
+    recorded_by, verified_by, verified_at, notes
+  )
+  WHERE NOT EXISTS (
+    SELECT 1 FROM public.fee_payments existing
+    WHERE existing.id = v.id
+       OR (existing.institution_id = v.institution_id AND existing.idempotency_key = v.idempotency_key)
+  );
+
+  INSERT INTO public.payment_receipts (
+    id, institution_id, payment_id, student_user_id, receipt_number,
+    amount_npr, currency, issued_at, issued_by, snapshot
+  )
+  SELECT v.*
+  FROM (VALUES
+    (
+      'de000000-0000-4000-8000-420000000001'::uuid,
+      v_svms_id, 'de000000-0000-4000-8000-410000000001'::uuid, v_student_id,
+      'DEMO-RCPT-2082-0001', 1200.00, 'NPR',
+      TIMESTAMPTZ '2025-07-02 11:16:00+05:45', v_super_id,
+      jsonb_build_object(
+        'demo', true,
+        'disclaimer', '[DEMO — NOT A REAL TRANSACTION]',
+        'title', 'Grade 10 First Term Exam Fee',
+        'method', 'cash',
+        'reference', 'DEMO-CASH-2082-001'
+      )
+    ),
+    (
+      'de000000-0000-4000-8000-420000000002'::uuid,
+      v_svms_id, 'de000000-0000-4000-8000-410000000002'::uuid, v_student_id,
+      'DEMO-RCPT-2082-0002', 2250.00, 'NPR',
+      TIMESTAMPTZ '2025-05-12 10:31:00+05:45', v_super_id,
+      jsonb_build_object(
+        'demo', true,
+        'disclaimer', '[DEMO — NOT A REAL TRANSACTION]',
+        'title', 'Grade 10 Tuition — Installment 1 (Baisakh)',
+        'method', 'cash',
+        'reference', 'DEMO-CASH-2082-002'
+      )
+    )
+  ) AS v(id, institution_id, payment_id, student_user_id, receipt_number, amount_npr, currency, issued_at, issued_by, snapshot)
+  WHERE NOT EXISTS (
+    SELECT 1 FROM public.payment_receipts existing
+    WHERE existing.id = v.id
+       OR existing.payment_id = v.payment_id
+       OR (existing.institution_id = v.institution_id AND existing.receipt_number = v.receipt_number)
+  );
+
+  -- 13.8 Messaging Thread & Participants (Prefixes 43–45)
+  --      Note: trg_notify_conversation_message automatically generates message
+  --      notifications with dedupe_key 'msg_de000000-0000-4000-8000-45%_<uid>'.
+  INSERT INTO public.conversations (
+    id, institution_id, subject, conversation_type, created_by, last_message_at, is_archived
+  )
+  SELECT
+    'de000000-0000-4000-8000-430000000001'::uuid,
+    v_svms_id,
+    'Grade 10 Exam Preparation & Lab Schedule (Demo)',
+    'direct_teacher_student'::public.conversation_type,
+    v_student_id,
+    TIMESTAMPTZ '2025-07-06 10:15:00+05:45',
+    false
+  WHERE NOT EXISTS (
+    SELECT 1 FROM public.conversations existing
+    WHERE existing.id = 'de000000-0000-4000-8000-430000000001'::uuid
+  );
+
+  INSERT INTO public.conversation_participants (id, conversation_id, user_id, last_read_at, joined_at)
+  SELECT v.*
+  FROM (VALUES
+    ('de000000-0000-4000-8000-440000000001'::uuid, 'de000000-0000-4000-8000-430000000001'::uuid, v_super_id,   TIMESTAMPTZ '2025-07-06 10:00:00+05:45', TIMESTAMPTZ '2025-07-06 09:45:00+05:45'),
+    ('de000000-0000-4000-8000-440000000002'::uuid, 'de000000-0000-4000-8000-430000000001'::uuid, v_student_id, TIMESTAMPTZ '2025-07-06 10:15:00+05:45', TIMESTAMPTZ '2025-07-06 09:45:00+05:45')
+  ) AS v(id, conversation_id, user_id, last_read_at, joined_at)
+  WHERE NOT EXISTS (
+    SELECT 1 FROM public.conversation_participants existing
+    WHERE existing.id = v.id
+       OR (existing.conversation_id = v.conversation_id AND existing.user_id = v.user_id)
+  );
+
+  INSERT INTO public.messages (id, institution_id, conversation_id, sender_user_id, body, created_at)
+  SELECT v.*
+  FROM (VALUES
+    (
+      'de000000-0000-4000-8000-450000000001'::uuid,
+      v_svms_id, 'de000000-0000-4000-8000-430000000001'::uuid, v_student_id,
+      'Namaste! Could you confirm whether graph paper and lab sheets will be provided for the First Term Exam?',
+      TIMESTAMPTZ '2025-07-06 09:45:00+05:45'
+    ),
+    (
+      'de000000-0000-4000-8000-450000000002'::uuid,
+      v_svms_id, 'de000000-0000-4000-8000-430000000001'::uuid, v_super_id,
+      'Namaste! Yes, graph paper is provided in Hall A. Please bring your geometry box and lab notebook.',
+      TIMESTAMPTZ '2025-07-06 10:02:00+05:45'
+    ),
+    (
+      'de000000-0000-4000-8000-450000000003'::uuid,
+      v_svms_id, 'de000000-0000-4000-8000-430000000001'::uuid, v_student_id,
+      'Thank you, noted! I have also submitted Exercise 1 in the Mathematics LMS course.',
+      TIMESTAMPTZ '2025-07-06 10:15:00+05:45'
+    )
+  ) AS v(id, institution_id, conversation_id, sender_user_id, body, created_at)
+  WHERE NOT EXISTS (SELECT 1 FROM public.messages existing WHERE existing.id = v.id);
+
+  -- 13.9 Explicit Notifications for both Superadmin & Student (Prefix 46)
+  INSERT INTO public.notifications (
+    id, institution_id, recipient_user_id, category, title, body,
+    action_url, dedupe_key, read_at, created_at
+  )
+  SELECT v.*
+  FROM (VALUES
+    (
+      'de000000-0000-4000-8000-460000000001'::uuid,
+      v_svms_id, v_student_id, 'result'::public.notification_category,
+      'Final Term 2081 Results Published (Demo)',
+      'Your Final Term Examination 2081 result is published (GPA 3.80, Grade A).',
+      '/dashboard/exams', 'demo_p2_student_result_2081', NULL::timestamptz,
+      TIMESTAMPTZ '2025-07-05 10:00:00+05:45'
+    ),
+    (
+      'de000000-0000-4000-8000-460000000002'::uuid,
+      v_svms_id, v_student_id, 'fee'::public.notification_category,
+      '[DEMO] Tuition Installment 2 Pending Verification',
+      '[DEMO — NOT A REAL TRANSACTION] Bank voucher DEMO-VOUCHER-2082-003 (NPR 2,250) awaits review.',
+      '/dashboard/finance', 'demo_p2_student_fee_inst2', NULL::timestamptz,
+      TIMESTAMPTZ '2025-07-06 14:25:00+05:45'
+    ),
+    (
+      'de000000-0000-4000-8000-460000000003'::uuid,
+      v_svms_id, v_super_id, 'assignment'::public.notification_category,
+      'New LMS Assignment Submission (Demo)',
+      'Deepak Karki submitted Exercise 1: Venn Diagram Survey Problems for review and grading.',
+      '/dashboard/lms', 'demo_p2_admin_submission_ex1', NULL::timestamptz,
+      TIMESTAMPTZ '2025-07-06 16:42:00+05:45'
+    ),
+    (
+      'de000000-0000-4000-8000-460000000004'::uuid,
+      v_svms_id, v_super_id, 'fee'::public.notification_category,
+      '[DEMO] Payment Voucher Awaiting Verification',
+      '[DEMO — NOT A REAL TRANSACTION] Manual verification requested for DEMO-VOUCHER-2082-003 (NPR 2,250).',
+      '/dashboard/finance', 'demo_p2_admin_fee_verify', NULL::timestamptz,
+      TIMESTAMPTZ '2025-07-06 14:26:00+05:45'
+    ),
+    (
+      'de000000-0000-4000-8000-460000000005'::uuid,
+      v_svms_id, v_student_id, 'announcement'::public.notification_category,
+      'Welcome to Academic Session 2082 BS (Demo)',
+      'Review your Grade 10 timetable, LMS courses, and published notices inside DEMO-SVMS-01.',
+      '/dashboard/communication?tab=notices', 'demo_p2_student_welcome_2082',
+      TIMESTAMPTZ '2025-07-01 12:00:00+05:45',
+      TIMESTAMPTZ '2025-07-01 09:00:00+05:45'
+    )
+  ) AS v(id, institution_id, recipient_user_id, category, title, body, action_url, dedupe_key, read_at, created_at)
+  WHERE NOT EXISTS (
+    SELECT 1 FROM public.notifications existing
+    WHERE existing.id = v.id
+       OR (existing.recipient_user_id = v.recipient_user_id AND existing.dedupe_key = v.dedupe_key)
+  );
+END;
+$$;
+
 COMMIT;
 
 -- -----------------------------------------------------------------------------
@@ -1040,6 +1780,8 @@ SELECT 'institutions' AS table_name, count(*) AS demo_row_count
   FROM public.institutions WHERE id::text LIKE 'de000000-0000-4000-8000-%'
 UNION ALL SELECT 'institution_settings', count(*)
   FROM public.institution_settings WHERE institution_id::text LIKE 'de000000-0000-4000-8000-%'
+UNION ALL SELECT 'institution_memberships', count(*)
+  FROM public.institution_memberships WHERE id::text LIKE 'de000000-0000-4000-8000-%'
 UNION ALL SELECT 'academic_sessions', count(*)
   FROM public.academic_sessions WHERE id::text LIKE 'de000000-0000-4000-8000-%'
 UNION ALL SELECT 'departments', count(*)
@@ -1054,12 +1796,18 @@ UNION ALL SELECT 'class_subjects', count(*)
   FROM public.class_subjects WHERE id::text LIKE 'de000000-0000-4000-8000-%'
 UNION ALL SELECT 'admission_applications', count(*)
   FROM public.admission_applications WHERE id::text LIKE 'de000000-0000-4000-8000-%'
+UNION ALL SELECT 'student_enrollments', count(*)
+  FROM public.student_enrollments WHERE id::text LIKE 'de000000-0000-4000-8000-%'
+UNION ALL SELECT 'attendance_records', count(*)
+  FROM public.attendance_records WHERE id::text LIKE 'de000000-0000-4000-8000-%'
 UNION ALL SELECT 'timetable_periods', count(*)
   FROM public.timetable_periods WHERE id::text LIKE 'de000000-0000-4000-8000-%'
 UNION ALL SELECT 'timetable_entries', count(*)
   FROM public.timetable_entries WHERE id::text LIKE 'de000000-0000-4000-8000-%'
 UNION ALL SELECT 'lms_courses', count(*)
   FROM public.lms_courses WHERE id::text LIKE 'de000000-0000-4000-8000-%'
+UNION ALL SELECT 'lms_course_enrollments', count(*)
+  FROM public.lms_course_enrollments WHERE id::text LIKE 'de000000-0000-4000-8000-%'
 UNION ALL SELECT 'lms_modules', count(*)
   FROM public.lms_modules WHERE id::text LIKE 'de000000-0000-4000-8000-%'
 UNION ALL SELECT 'lms_chapters', count(*)
@@ -1068,8 +1816,14 @@ UNION ALL SELECT 'lms_lessons', count(*)
   FROM public.lms_lessons WHERE id::text LIKE 'de000000-0000-4000-8000-%'
 UNION ALL SELECT 'lms_resources', count(*)
   FROM public.lms_resources WHERE id::text LIKE 'de000000-0000-4000-8000-%'
+UNION ALL SELECT 'lms_lesson_progress', count(*)
+  FROM public.lms_lesson_progress WHERE id::text LIKE 'de000000-0000-4000-8000-%'
 UNION ALL SELECT 'lms_assignments', count(*)
   FROM public.lms_assignments WHERE id::text LIKE 'de000000-0000-4000-8000-%'
+UNION ALL SELECT 'lms_assignment_submissions', count(*)
+  FROM public.lms_assignment_submissions WHERE id::text LIKE 'de000000-0000-4000-8000-%'
+UNION ALL SELECT 'lms_discussions', count(*)
+  FROM public.lms_discussions WHERE id::text LIKE 'de000000-0000-4000-8000-%'
 UNION ALL SELECT 'grading_configs', count(*)
   FROM public.grading_configs WHERE id::text LIKE 'de000000-0000-4000-8000-%'
 UNION ALL SELECT 'grade_boundaries', count(*)
@@ -1082,14 +1836,40 @@ UNION ALL SELECT 'exam_schedules', count(*)
   FROM public.exam_schedules WHERE id::text LIKE 'de000000-0000-4000-8000-%'
 UNION ALL SELECT 'exam_assessment_components', count(*)
   FROM public.exam_assessment_components WHERE id::text LIKE 'de000000-0000-4000-8000-%'
+UNION ALL SELECT 'student_exam_marks', count(*)
+  FROM public.student_exam_marks WHERE id::text LIKE 'de000000-0000-4000-8000-%'
+UNION ALL SELECT 'exam_results', count(*)
+  FROM public.exam_results WHERE id::text LIKE 'de000000-0000-4000-8000-%'
+UNION ALL SELECT 'result_publications', count(*)
+  FROM public.result_publications WHERE id::text LIKE 'de000000-0000-4000-8000-%'
 UNION ALL SELECT 'fee_structures', count(*)
   FROM public.fee_structures WHERE id::text LIKE 'de000000-0000-4000-8000-%'
 UNION ALL SELECT 'fee_discounts', count(*)
   FROM public.fee_discounts WHERE id::text LIKE 'de000000-0000-4000-8000-%'
 UNION ALL SELECT 'scholarships', count(*)
   FROM public.scholarships WHERE id::text LIKE 'de000000-0000-4000-8000-%'
+UNION ALL SELECT 'student_scholarships', count(*)
+  FROM public.student_scholarships WHERE id::text LIKE 'de000000-0000-4000-8000-%'
+UNION ALL SELECT 'student_fee_accounts', count(*)
+  FROM public.student_fee_accounts WHERE id::text LIKE 'de000000-0000-4000-8000-%'
+UNION ALL SELECT 'fee_installments', count(*)
+  FROM public.fee_installments WHERE id::text LIKE 'de000000-0000-4000-8000-%'
+UNION ALL SELECT 'fee_payments', count(*)
+  FROM public.fee_payments WHERE id::text LIKE 'de000000-0000-4000-8000-%'
+UNION ALL SELECT 'payment_receipts', count(*)
+  FROM public.payment_receipts WHERE id::text LIKE 'de000000-0000-4000-8000-%'
 UNION ALL SELECT 'notices', count(*)
   FROM public.notices WHERE id::text LIKE 'de000000-0000-4000-8000-%'
+UNION ALL SELECT 'conversations', count(*)
+  FROM public.conversations WHERE id::text LIKE 'de000000-0000-4000-8000-%'
+UNION ALL SELECT 'conversation_participants', count(*)
+  FROM public.conversation_participants WHERE id::text LIKE 'de000000-0000-4000-8000-%'
+UNION ALL SELECT 'messages', count(*)
+  FROM public.messages WHERE id::text LIKE 'de000000-0000-4000-8000-%'
+UNION ALL SELECT 'notifications (demo + msg-trigger)', count(*)
+  FROM public.notifications
+  WHERE id::text LIKE 'de000000-0000-4000-8000-%'
+     OR dedupe_key LIKE 'msg_de000000-0000-4000-8000-%'
 UNION ALL SELECT 'institution_inquiries', count(*)
   FROM public.institution_inquiries WHERE id::text LIKE 'de000000-0000-4000-8000-%'
 ORDER BY table_name;

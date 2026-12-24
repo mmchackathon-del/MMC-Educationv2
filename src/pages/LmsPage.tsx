@@ -50,7 +50,7 @@ import type {
 import { sanitizeSupabaseActionError } from '../utils/adminControls';
 import { resolveProfileErrorFeedback } from '../utils/authIdentity';
 import { computeCourseProgress } from '../utils/lms';
-import { canManageLmsCourses } from '../utils/rbac';
+import { canManageLmsCourses, canViewInstitutionsWorkspace } from '../utils/rbac';
 
 /**
  * Type alias defining CourseTab.
@@ -390,12 +390,21 @@ export default function LmsPage() {
         <AlertBanner tone="info" title={lmsT.page.noInstitutionTitle}>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <span>{lmsT.page.noInstitutionBody}</span>
-            <AppLink
-              to="/dashboard/institutions"
-              className="inline-flex min-h-[44px] items-center rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--color-surface)] px-4 text-sm font-semibold text-[var(--color-text)] hover:bg-[var(--color-surface-muted)]"
-            >
-              {lmsT.page.openInstitutions}
-            </AppLink>
+            {canViewInstitutionsWorkspace(role) ? (
+              <AppLink
+                to="/dashboard/institutions"
+                className="inline-flex min-h-[44px] items-center rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--color-surface)] px-4 text-sm font-semibold text-[var(--color-text)] hover:bg-[var(--color-surface-muted)]"
+              >
+                {lmsT.page.openInstitutions}
+              </AppLink>
+            ) : (
+              <AppLink
+                to="/dashboard/profile"
+                className="inline-flex min-h-[44px] items-center rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--color-surface)] px-4 text-sm font-semibold text-[var(--color-text)] hover:bg-[var(--color-surface-muted)]"
+              >
+                {authT.guards.goToProfile}
+              </AppLink>
+            )}
           </div>
         </AlertBanner>
       ) : null}
