@@ -47,6 +47,7 @@ import type {
   LmsModuleRecord,
   SubjectRecord,
 } from '../types';
+import { sanitizeSupabaseActionError } from '../utils/adminControls';
 import { resolveProfileErrorFeedback } from '../utils/authIdentity';
 import { computeCourseProgress } from '../utils/lms';
 import { canManageLmsCourses } from '../utils/rbac';
@@ -83,7 +84,11 @@ export default function LmsPage() {
 
   const isConfigured = status !== 'unconfigured';
   const role: AppRole = profile?.primary_role ?? 'student';
-  const canManage = isConfigured && Boolean(profile) && canManageLmsCourses(role);
+  const canManage =
+    isConfigured &&
+    Boolean(profile) &&
+    profile?.account_status === 'active' &&
+    canManageLmsCourses(role);
 
   // Component state for courses, classes, sections, subjects, members, and 2 more.
   const [courses, setCourses] = useState<LmsCourseRecord[]>([]);
@@ -142,11 +147,13 @@ export default function LmsPage() {
         fetchAcademicClassesDetailed(activeInstitutionId),
         fetchClassSections(activeInstitutionId),
         fetchSubjects(activeInstitutionId),
-        fetchInstitutionMembersPage({
-          institutionId: activeInstitutionId,
-          page: 1,
-          pageSize: 200,
-        }),
+        canManage
+          ? fetchInstitutionMembersPage({
+              institutionId: activeInstitutionId,
+              page: 1,
+              pageSize: 200,
+            })
+          : Promise.resolve({ items: [] as InstitutionMemberRow[], totalCount: 0, page: 1, pageSize: 200 }),
       ]);
       const courseRows = courseRes.status === 'fulfilled' ? courseRes.value : [];
       setCourses(courseRows);
@@ -160,12 +167,12 @@ export default function LmsPage() {
         setSelectedCourse(refreshed);
       }
       if (courseRes.status === 'rejected') {
-        setLoadError(lmsT.common.errorGeneric);
+        setLoadError(sanitizeSupabaseActionError(courseRes.reason, language));
       }
     } finally {
       setLoading(false);
     }
-  }, [isConfigured, activeInstitutionId, profile, lmsT.common.errorGeneric]);
+  }, [isConfigured, activeInstitutionId, profile, canManage, language]);
 
   // Load asynchronous data when dependencies change.
   useEffect(() => {
@@ -185,10 +192,10 @@ export default function LmsPage() {
       setModules(outline.modules);
       setChapters(outline.chapters);
       setLessons(outline.lessons);
-    } catch {
-      setLoadError(lmsT.common.errorGeneric);
+    } catch (err) {
+      setLoadError(sanitizeSupabaseActionError(err, language));
     }
-  }, [selectedCourse, isConfigured, lmsT.common.errorGeneric]);
+  }, [selectedCourse, isConfigured, language]);
 
   // Memoized callback for load progress.
   const loadProgress = useCallback(async () => {
@@ -280,8 +287,8 @@ export default function LmsPage() {
       });
       setSettingsFeedback({ tone: 'success', message: lmsT.common.savedSuccess });
       await loadCatalogue();
-    } catch {
-      setSettingsFeedback({ tone: 'error', message: lmsT.common.errorGeneric });
+    } catch (err) {
+      setSettingsFeedback({ tone: 'error', message: sanitizeSupabaseActionError(err, language) });
     } finally {
       setSavingSettings(false);
     }

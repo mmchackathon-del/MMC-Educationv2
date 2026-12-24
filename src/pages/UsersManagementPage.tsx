@@ -95,7 +95,8 @@ export function UsersManagementPage() {
   const [relationship, setRelationship] = useState<'mother' | 'father' | 'guardian' | 'other'>('guardian');
 
   const actorRole: AppRole = currentProfile?.primary_role ?? 'student';
-  const isGlobalRoleEditor = canEditGlobalProfileRole(actorRole);
+  const isGlobalRoleEditor =
+    currentProfile?.account_status === 'active' && canEditGlobalProfileRole(actorRole);
   const defaultInstitutionId = activeInstitutionId ?? ownMemberships[0]?.institution_id ?? '';
 
   // Memoized callback for load data.

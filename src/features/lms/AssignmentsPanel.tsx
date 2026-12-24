@@ -25,6 +25,7 @@ import type {
   LmsCourseRecord,
   LmsSubmissionRecord,
 } from '../../types';
+import { sanitizeSupabaseActionError } from '../../utils/adminControls';
 import {
   formatFileSize,
   isSubmissionLate,
@@ -103,12 +104,12 @@ export function AssignmentsPanel({
       if (!selectedId && rows.length > 0) {
         setSelectedId(rows[0].id);
       }
-    } catch {
-      setFeedback({ tone: 'error', message: lmsT.common.errorGeneric });
+    } catch (err) {
+      setFeedback({ tone: 'error', message: sanitizeSupabaseActionError(err, language) });
     } finally {
       setLoading(false);
     }
-  }, [course.id, isConfigured, selectedId, lmsT.common.errorGeneric]);
+  }, [course.id, isConfigured, selectedId, language]);
 
   // Load asynchronous data when dependencies change.
   useEffect(() => {
@@ -147,10 +148,10 @@ export function AssignmentsPanel({
         setMySubmission(mine);
         setAnswerText(mine?.answer_text ?? '');
       }
-    } catch {
-      setFeedback({ tone: 'error', message: lmsT.common.errorGeneric });
+    } catch (err) {
+      setFeedback({ tone: 'error', message: sanitizeSupabaseActionError(err, language) });
     }
-  }, [selectedId, isConfigured, canManage, currentUserId, page, lmsT.common.errorGeneric]);
+  }, [selectedId, isConfigured, canManage, currentUserId, page, language]);
 
   // Load asynchronous data when dependencies change.
   useEffect(() => {
@@ -188,7 +189,7 @@ export function AssignmentsPanel({
       if (msg === 'file_too_large') setFeedback({ tone: 'error', message: lmsT.lessons.invalidFileSize });
       else if (msg === 'file_blocked_type') setFeedback({ tone: 'error', message: lmsT.lessons.invalidFileBlocked });
       else if (msg === 'file_invalid_type') setFeedback({ tone: 'error', message: lmsT.lessons.invalidFileType });
-      else setFeedback({ tone: 'error', message: lmsT.common.errorGeneric });
+      else setFeedback({ tone: 'error', message: sanitizeSupabaseActionError(err, language) });
     } finally {
       setSubmitting(false);
     }
@@ -220,7 +221,7 @@ export function AssignmentsPanel({
       if (msg === 'file_too_large') setFeedback({ tone: 'error', message: lmsT.lessons.invalidFileSize });
       else if (msg === 'file_blocked_type') setFeedback({ tone: 'error', message: lmsT.lessons.invalidFileBlocked });
       else if (msg === 'file_invalid_type') setFeedback({ tone: 'error', message: lmsT.lessons.invalidFileType });
-      else setFeedback({ tone: 'error', message: lmsT.common.errorGeneric });
+      else setFeedback({ tone: 'error', message: sanitizeSupabaseActionError(err, language) });
     } finally {
       setSubmitting(false);
     }
@@ -261,7 +262,7 @@ export function AssignmentsPanel({
     } catch (err) {
       setFeedback({
         tone: 'error',
-        message: err instanceof Error ? err.message : lmsT.common.errorGeneric,
+        message: sanitizeSupabaseActionError(err, language),
       });
     } finally {
       setSubmitting(false);

@@ -12,6 +12,7 @@ import { useLanguage } from '../../hooks/useLanguage';
 import { getLmsTranslations } from '../../locales/lms';
 import { createDiscussionPost, fetchCourseDiscussions } from '../../services/lms';
 import type { LmsCourseRecord, LmsDiscussionRecord } from '../../types';
+import { sanitizeSupabaseActionError } from '../../utils/adminControls';
 
 /**
  * Props contract for DiscussionsPanel.
@@ -55,12 +56,12 @@ export function DiscussionsPanel({
     try {
       const rows = await fetchCourseDiscussions(course.id);
       setPosts(rows);
-    } catch {
-      setFeedback({ tone: 'error', message: lmsT.common.errorGeneric });
+    } catch (err) {
+      setFeedback({ tone: 'error', message: sanitizeSupabaseActionError(err, language) });
     } finally {
       setLoading(false);
     }
-  }, [course.id, course.discussions_enabled, isConfigured, lmsT.common.errorGeneric]);
+  }, [course.id, course.discussions_enabled, isConfigured, language]);
 
   // Load asynchronous data when dependencies change.
   useEffect(() => {
@@ -103,8 +104,8 @@ export function DiscussionsPanel({
       setBody('');
       setFeedback({ tone: 'success', message: lmsT.discussions.postCreated });
       await loadDiscussions();
-    } catch {
-      setFeedback({ tone: 'error', message: lmsT.common.errorGeneric });
+    } catch (err) {
+      setFeedback({ tone: 'error', message: sanitizeSupabaseActionError(err, language) });
     } finally {
       setSubmitting(false);
     }
@@ -126,8 +127,8 @@ export function DiscussionsPanel({
       });
       setReplyDrafts((prev) => ({ ...prev, [parentId]: '' }));
       await loadDiscussions();
-    } catch {
-      setFeedback({ tone: 'error', message: lmsT.common.errorGeneric });
+    } catch (err) {
+      setFeedback({ tone: 'error', message: sanitizeSupabaseActionError(err, language) });
     } finally {
       setSubmitting(false);
     }

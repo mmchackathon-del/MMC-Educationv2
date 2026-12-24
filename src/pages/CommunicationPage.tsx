@@ -63,7 +63,9 @@ export default function CommunicationPage() {
   const isConfigured = status !== 'unconfigured';
   const isPreview = APP_ENV.allowDemoMode && status === 'unconfigured';
   const role: AppRole = profile?.primary_role ?? 'student';
-  const allowPublish = isPreview || (Boolean(profile) && canPublishNotices(role));
+  const allowPublish =
+    isPreview ||
+    (Boolean(profile) && profile?.account_status === 'active' && canPublishNotices(role));
 
   // Component state for active tab, notices, conversations, classes, contacts, loading, section errors.
   const [activeTab, setActiveTab] = useState<CommTab>(() => {

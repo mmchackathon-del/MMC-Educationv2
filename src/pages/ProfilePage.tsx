@@ -10,6 +10,7 @@ import {
   TextAreaInput,
   TextInput,
 } from '../components';
+import { StudentInstitutionVerificationCard } from '../features/institutions/StudentInstitutionVerificationCard';
 import { useAuth } from '../hooks/useAuth';
 import { useLanguage } from '../hooks/useLanguage';
 import { getAuthTranslations } from '../locales/auth';
@@ -638,6 +639,19 @@ export function ProfilePage() {
           </div>
         )}
       </SurfaceCard>
+
+      {/* Self-service institution browse & verification request for students without active membership */}
+      {profile &&
+      profile.primary_role === 'student' &&
+      user?.id &&
+      (profile.account_status === 'pending' || memberships.every((m) => m.status !== 'active')) ? (
+        <StudentInstitutionVerificationCard
+          configured={configured}
+          userId={user.id}
+          defaultFullName={profile.full_name || displayName}
+          defaultPhone={profile.phone ?? ''}
+        />
+      ) : null}
 
       {/* Parent-specific verified student links */}
       {profile?.primary_role === 'parent' || linkedStudents.length > 0 ? (

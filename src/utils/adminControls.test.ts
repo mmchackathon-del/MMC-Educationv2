@@ -29,8 +29,11 @@ test('enforces confirmation gates and global vs institution role scopes', () => 
   assert.equal(canEditGlobalProfileRole('principal'), false);
 
   assert.equal(canEditInstitutionMembershipRole('institution_admin', 'teacher'), true);
+  assert.equal(canEditInstitutionMembershipRole('institution_admin', 'institution_admin'), false);
   assert.equal(canEditInstitutionMembershipRole('institution_admin', 'super_admin'), false);
   assert.equal(canEditInstitutionMembershipRole('principal', 'student'), true);
+  assert.equal(canEditInstitutionMembershipRole('principal', 'institution_admin'), false);
+  assert.equal(canEditInstitutionMembershipRole('principal', 'principal'), false);
   assert.equal(canEditInstitutionMembershipRole('teacher', 'student'), false);
 });
 
@@ -56,7 +59,7 @@ test('sanitizes PostgreSQL and PostgREST errors without leaking SQL internals', 
     { code: '42703', message: 'column im.created_at does not exist' },
     'en'
   );
-  assert.match(triggerErr, /migration 0013/i);
+  assert.match(triggerErr, /migrations? 0013/i);
   assert.doesNotMatch(triggerErr, /im\.created_at/i);
 
   const rlsErr = sanitizeSupabaseActionError(

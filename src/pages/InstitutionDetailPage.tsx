@@ -102,9 +102,10 @@ export function InstitutionDetailPage() {
   const institutionId = new URLSearchParams(search).get('id') ?? '';
 
   const actorRole: AppRole = userProfile?.primary_role ?? 'student';
-  const canEditProfile = canManageInstitutionProfile(actorRole);
-  const canEditStructure = canManageAcademicStructure(actorRole);
-  const canEditStaff = canManageInstitutionUsers(actorRole);
+  const isActiveActor = userProfile?.account_status === 'active';
+  const canEditProfile = isActiveActor && canManageInstitutionProfile(actorRole);
+  const canEditStructure = isActiveActor && canManageAcademicStructure(actorRole);
+  const canEditStaff = isActiveActor && canManageInstitutionUsers(actorRole);
 
   // Component state for tab, institution, settings, sessions, departments, and 7 more.
   const [tab, setTab] = useState<TabKey>('profile');
@@ -183,12 +184,12 @@ export function InstitutionDetailPage() {
       setSessions(sessionList);
       setDepartments(deptList);
       setClasses(classList);
-    } catch {
-      setFeedback({ tone: 'error', text: workspaceT.institutions.actionError });
+    } catch (err) {
+      setFeedback({ tone: 'error', text: sanitizeSupabaseActionError(err, language) });
     } finally {
       setLoading(false);
     }
-  }, [institutionId, workspaceT.institutions.actionError]);
+  }, [institutionId, language]);
 
   // Memoized callback for load members.
   const loadMembers = useCallback(async () => {
@@ -201,11 +202,11 @@ export function InstitutionDetailPage() {
       });
       setMembers(res.items);
       setMembersTotal(res.totalCount);
-    } catch {
+    } catch (err) {
       setMembers([]);
-      setFeedback({ tone: 'error', text: workspaceT.institutions.actionError });
+      setFeedback({ tone: 'error', text: sanitizeSupabaseActionError(err, language) });
     }
-  }, [institutionId, membersPage, workspaceT.institutions.actionError]);
+  }, [institutionId, membersPage, language]);
 
   // Memoized callback for load activity.
   const loadActivity = useCallback(async () => {
@@ -218,11 +219,11 @@ export function InstitutionDetailPage() {
       });
       setActivity(res.items);
       setActivityTotal(res.totalCount);
-    } catch {
+    } catch (err) {
       setActivity([]);
-      setFeedback({ tone: 'error', text: workspaceT.institutions.actionError });
+      setFeedback({ tone: 'error', text: sanitizeSupabaseActionError(err, language) });
     }
-  }, [institutionId, activityPage, workspaceT.institutions.actionError]);
+  }, [institutionId, activityPage, language]);
 
   // Reset pagination and transient feedback whenever the selected institution changes.
   useEffect(() => {
@@ -326,8 +327,8 @@ export function InstitutionDetailPage() {
       setSessionCurrent(false);
       setFeedback({ tone: 'success', text: workspaceT.institutions.sessions.created });
       await loadCore();
-    } catch {
-      setFeedback({ tone: 'error', text: workspaceT.institutions.actionError });
+    } catch (err) {
+      setFeedback({ tone: 'error', text: sanitizeSupabaseActionError(err, language) });
     }
   };
 
@@ -356,8 +357,8 @@ export function InstitutionDetailPage() {
       setDeptDesc('');
       setFeedback({ tone: 'success', text: workspaceT.institutions.departments.created });
       await loadCore();
-    } catch {
-      setFeedback({ tone: 'error', text: workspaceT.institutions.actionError });
+    } catch (err) {
+      setFeedback({ tone: 'error', text: sanitizeSupabaseActionError(err, language) });
     }
   };
 
@@ -741,8 +742,8 @@ export function InstitutionDetailPage() {
                           await setCurrentAcademicSession(s.id);
                           setFeedback({ tone: 'success', text: workspaceT.institutions.sessions.markedCurrent });
                           await loadCore();
-                        } catch {
-                          setFeedback({ tone: 'error', text: workspaceT.institutions.actionError });
+                        } catch (err) {
+                          setFeedback({ tone: 'error', text: sanitizeSupabaseActionError(err, language) });
                         }
                       }}
                     >

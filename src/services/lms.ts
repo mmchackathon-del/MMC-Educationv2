@@ -16,6 +16,7 @@ import type {
   PaginatedResult,
   SubmissionStatus,
 } from '../types';
+import { toSupabaseActionError } from '../utils/adminControls';
 import {
   buildLmsStoragePath,
   isSafeResourceUrl,
@@ -75,7 +76,7 @@ export async function fetchLmsCourses(params: {
 
   const { data, error } = await query;
   if (error) {
-    throw new Error('Failed to load courses.');
+    throw toSupabaseActionError(error, 'Failed to load courses.');
   }
   return (data ?? []) as LmsCourseRecord[];
 }
@@ -105,7 +106,7 @@ export async function createLmsCourse(input: {
       class_id: input.class_id,
       section_id: input.section_id || null,
       subject_id: input.subject_id || null,
-      instructor_id: input.instructor_id || null,
+      instructor_id: input.instructor_id || input.created_by || null,
       title: input.title.trim(),
       code: input.code.trim().toUpperCase(),
       description: input.description?.trim() || null,
@@ -118,7 +119,7 @@ export async function createLmsCourse(input: {
     .select('*')
     .single();
   if (error || !data) {
-    throw new Error('Failed to create course.');
+    throw toSupabaseActionError(error, 'Failed to create course.');
   }
   return data as LmsCourseRecord;
 }
@@ -140,7 +141,7 @@ export async function updateLmsCourse(
   if (!supabase) throw new Error('not_configured');
   const { error } = await supabase.from('lms_courses').update(payload).eq('id', courseId);
   if (error) {
-    throw new Error('Failed to update course.');
+    throw toSupabaseActionError(error, 'Failed to update course.');
   }
 }
 
@@ -173,8 +174,9 @@ export async function fetchCourseOutline(courseId: string): Promise<{
       .order('sort_order', { ascending: true }),
   ]);
 
-  if (modRes.error || chapRes.error || lesRes.error) {
-    throw new Error('Failed to load course outline.');
+  const outlineErr = modRes.error ?? chapRes.error ?? lesRes.error;
+  if (outlineErr) {
+    throw toSupabaseActionError(outlineErr, 'Failed to load course outline.');
   }
   return {
     modules: (modRes.data ?? []) as LmsModuleRecord[],
@@ -212,8 +214,9 @@ export async function fetchLessonDetail(lessonId: string): Promise<{
       .eq('lesson_id', lessonId)
       .order('created_at', { ascending: true }),
   ]);
-  if (lesRes.error || resList.error) {
-    throw new Error('Failed to load lesson details.');
+  const detailErr = lesRes.error ?? resList.error;
+  if (detailErr) {
+    throw toSupabaseActionError(detailErr, 'Failed to load lesson details.');
   }
   return {
     lesson: (lesRes.data as LmsLessonRecord | null) ?? null,
@@ -239,7 +242,7 @@ export async function createLmsModule(input: {
     description: input.description?.trim() || null,
     sort_order: input.sort_order,
   });
-  if (error) throw new Error('Failed to create module.');
+  if (error) throw toSupabaseActionError(error, 'Failed to create module.');
 }
 
 /**
@@ -260,7 +263,7 @@ export async function createLmsChapter(input: {
     title: input.title.trim(),
     sort_order: input.sort_order,
   });
-  if (error) throw new Error('Failed to create chapter.');
+  if (error) throw toSupabaseActionError(error, 'Failed to create chapter.');
 }
 
 /**
@@ -302,7 +305,7 @@ export async function createLmsLesson(input: {
     sort_order: input.sort_order,
     is_published: input.is_published,
   });
-  if (error) throw new Error('Failed to create lesson.');
+  if (error) throw toSupabaseActionError(error, 'Failed to create lesson.');
 }
 
 /**
@@ -357,7 +360,7 @@ export async function addLmsResource(input: {
         contentType: input.file.type || undefined,
       });
     if (uploadErr) {
-      throw new Error('Failed to upload learning material.');
+      throw toSupabaseActionError(uploadErr, 'Failed to upload learning material.');
     }
     fileName = input.file.name;
     fileSizeBytes = input.file.size;
@@ -382,7 +385,7 @@ export async function addLmsResource(input: {
     uploaded_by: input.uploaded_by,
   });
   if (error) {
-    throw new Error('Failed to save resource record.');
+    throw toSupabaseActionError(error, 'Failed to save resource record.');
   }
 }
 
@@ -418,7 +421,7 @@ export async function fetchMyCourseProgressRows(
     )
     .eq('course_id', courseId)
     .eq('student_user_id', studentUserId);
-  if (error) throw new Error('Failed to load learning progress.');
+  if (error) throw toSupabaseActionError(error, 'Failed to load learning progress.');
   return (data ?? []) as LmsLessonProgressRecord[];
 }
 
@@ -446,7 +449,7 @@ export async function upsertLessonProgress(input: {
     },
     { onConflict: 'lesson_id,student_user_id' }
   );
-  if (error) throw new Error('Failed to update progress.');
+  if (error) throw toSupabaseActionError(error, 'Failed to update progress.');
 }
 
 /**
@@ -470,7 +473,7 @@ export async function fetchServerCourseProgress(
     p_course_id: courseId,
     p_student_id: studentId,
   });
-  if (error || !data) throw new Error('Failed to load course progress.');
+  if (error || !data) throw toSupabaseActionError(error, 'Failed to load course progress.');
   return data as LmsCourseProgressSummary;
 }
 
@@ -486,7 +489,7 @@ export async function fetchCourseAssignments(courseId: string): Promise<LmsAssig
     )
     .eq('course_id', courseId)
     .order('due_at', { ascending: true, nullsFirst: false });
-  if (error) throw new Error('Failed to load assignments.');
+  if (error) throw toSupabaseActionError(error, 'Failed to load assignments.');
   return (data ?? []) as LmsAssignmentRecord[];
 }
 
@@ -524,7 +527,7 @@ export async function createLmsAssignment(input: {
         upsert: false,
         contentType: input.reference_file.type || undefined,
       });
-    if (upErr) throw new Error('Failed to upload reference file.');
+    if (upErr) throw toSupabaseActionError(upErr, 'Failed to upload reference file.');
     refName = input.reference_file.name;
   }
 
@@ -541,7 +544,7 @@ export async function createLmsAssignment(input: {
     is_published: true,
     created_by: input.created_by,
   });
-  if (error) throw new Error('Failed to create assignment.');
+  if (error) throw toSupabaseActionError(error, 'Failed to create assignment.');
 }
 
 /**
@@ -567,7 +570,7 @@ export async function fetchAssignmentSubmissionsPage(params: {
     .order('submitted_at', { ascending: false })
     .range(from, to);
 
-  if (error) throw new Error('Failed to load submissions.');
+  if (error) throw toSupabaseActionError(error, 'Failed to load submissions.');
   return {
     items: (data ?? []) as unknown as LmsSubmissionRecord[],
     totalCount: count ?? 0,
@@ -592,7 +595,7 @@ export async function fetchMyAssignmentSubmission(
     .eq('assignment_id', assignmentId)
     .eq('student_user_id', studentUserId)
     .maybeSingle();
-  if (error) throw new Error('Failed to load submission.');
+  if (error) throw toSupabaseActionError(error, 'Failed to load submission.');
   return (data as LmsSubmissionRecord | null) ?? null;
 }
 
@@ -633,7 +636,7 @@ export async function submitStudentAssignment(input: {
         upsert: false,
         contentType: input.file.type || undefined,
       });
-    if (upErr) throw new Error('Failed to upload submission file.');
+    if (upErr) throw toSupabaseActionError(upErr, 'Failed to upload submission file.');
     fileName = input.file.name;
     fileSizeBytes = input.file.size;
     mimeType = input.file.type || null;
@@ -655,7 +658,7 @@ export async function submitStudentAssignment(input: {
       .from('lms_assignment_submissions')
       .update({ ...payload, attempt_number: input.existing.attempt_number + 1 })
       .eq('id', input.existing.id);
-    if (error) throw new Error('Failed to update submission.');
+    if (error) throw toSupabaseActionError(error, 'Failed to update submission.');
     return;
   }
 
@@ -667,7 +670,7 @@ export async function submitStudentAssignment(input: {
     attempt_number: 1,
     ...payload,
   });
-  if (error) throw new Error('Failed to submit assignment.');
+  if (error) throw toSupabaseActionError(error, 'Failed to submit assignment.');
 }
 
 /**
@@ -691,7 +694,7 @@ export async function gradeAssignmentSubmission(input: {
       graded_at: new Date().toISOString(),
     })
     .eq('id', input.submissionId);
-  if (error) throw new Error(error.message || 'Failed to save grade.');
+  if (error) throw toSupabaseActionError(error, 'Failed to save grade.');
 }
 
 /**
@@ -708,7 +711,7 @@ export async function fetchCourseDiscussions(courseId: string): Promise<LmsDiscu
     .order('is_pinned', { ascending: false })
     .order('created_at', { ascending: true })
     .limit(200);
-  if (error) throw new Error('Failed to load discussions.');
+  if (error) throw toSupabaseActionError(error, 'Failed to load discussions.');
   return (data ?? []) as unknown as LmsDiscussionRecord[];
 }
 
@@ -732,5 +735,49 @@ export async function createDiscussionPost(input: {
     title: input.title?.trim() || null,
     body: input.body.trim(),
   });
-  if (error) throw new Error('Failed to post message.');
+  if (error) throw toSupabaseActionError(error, 'Failed to post message.');
+}
+
+/**
+ * Discoverable published course catalog header for authorized institution members (migration 0015).
+ */
+export interface DiscoverableLmsCourse {
+  id: string;
+  institution_id: string;
+  class_id: string;
+  section_id: string | null;
+  subject_id: string | null;
+  title: string;
+  code: string;
+  description: string | null;
+  thumbnail_url: string | null;
+  available_from: string | null;
+  available_until: string | null;
+  is_enrolled: boolean;
+}
+
+/**
+ * Lists published LMS courses visible to an institution member via guarded RPC.
+ */
+export async function fetchDiscoverableLmsCourses(
+  institutionId: string
+): Promise<DiscoverableLmsCourse[]> {
+  if (!supabase) return [];
+  const { data, error } = await supabase.rpc('list_discoverable_lms_courses', {
+    p_institution_id: institutionId,
+  });
+  if (error) throw toSupabaseActionError(error, 'Failed to load course catalog.');
+  return (data ?? []) as DiscoverableLmsCourse[];
+}
+
+/**
+ * Enrolls the authenticated active user into a published LMS course via guarded RPC.
+ */
+export async function enrollInLmsCourse(courseId: string): Promise<string> {
+  if (!supabase) throw new Error('not_configured');
+  const { data, error } = await supabase.rpc('enroll_in_lms_course', {
+    p_course_id: courseId,
+  });
+  if (error || !data) throw toSupabaseActionError(error, 'Failed to enroll in course.');
+  return String(data);
 }

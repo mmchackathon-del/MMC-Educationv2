@@ -30,7 +30,7 @@ export function canEditGlobalProfileRole(actorRole: AppRole): boolean {
 }
 
 /**
- * Institution admins and principals can manage non-super_admin roles on institution_memberships.
+ * Institution admins and principals can manage strictly lower non-super_admin roles on institution_memberships.
  */
 export function canEditInstitutionMembershipRole(
   actorRole: AppRole,
@@ -42,7 +42,7 @@ export function canEditInstitutionMembershipRole(
   if (targetMembershipRole === 'super_admin') {
     return false;
   }
-  return canAssignRole(actorRole, targetMembershipRole) || actorRole === 'institution_admin';
+  return canAssignRole(actorRole, targetMembershipRole);
 }
 
 /**
@@ -97,8 +97,8 @@ export function sanitizeSupabaseActionError(error: unknown, language: Language =
 
   if (code === '42703' || msg.includes('does not exist') || code === 'PGRST202' || code === 'PGRST204') {
     return language === 'ne'
-      ? 'डेटाबेस माइग्रेसन अद्यावधिक छैन। कृपया सुपाबेस एसक्यूएल एडिटरमा नवीनतम माइग्रेसन (0013) लागू गर्नुहोस्।'
-      : 'Database schema or RPC update is required. Please apply migration 0013 in Supabase SQL Editor.';
+      ? 'डेटाबेस माइग्रेसन अद्यावधिक छैन। कृपया सुपाबेस एसक्यूएल एडिटरमा नवीनतम माइग्रेसनहरू (0013–0015) लागू गर्नुहोस्।'
+      : 'Database schema or RPC update is required. Please apply migrations 0013–0015 in Supabase SQL Editor.';
   }
 
   if (
@@ -110,8 +110,8 @@ export function sanitizeSupabaseActionError(error: unknown, language: Language =
     msg.includes('forbidden')
   ) {
     return language === 'ne'
-      ? 'यो कार्य गर्न तपाईंसँग आवश्यक प्रशासकीय अनुमति छैन।'
-      : 'You do not have sufficient administrator permission to perform this action.';
+      ? 'यो कार्य गर्न तपाईंसँग आवश्यक अनुमति छैन वा तपाईंको खाता सक्रिय छैन।'
+      : 'You do not have permission to perform this action, or your account is not yet active.';
   }
 
   if (code === '23505' || msg.includes('duplicate key') || msg.includes('already exists')) {

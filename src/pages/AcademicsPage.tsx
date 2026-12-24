@@ -99,11 +99,12 @@ export default function AcademicsPage() {
   const role: AppRole = profile?.primary_role ?? 'student';
 
   const isAdminPreview = APP_ENV.allowDemoMode && status === 'unconfigured';
-  const allowManageClasses = isAdminPreview || (Boolean(profile) && canManageAcademicStructure(role));
-  const allowManageSubjects = isAdminPreview || (Boolean(profile) && canManageAcademicStructure(role));
-  const allowManageAdmissions = isAdminPreview || (Boolean(profile) && canManageAdmissions(role));
-  const allowMarkAttendance = isAdminPreview || (Boolean(profile) && canMarkAttendance(role));
-  const allowManageTimetable = isAdminPreview || (Boolean(profile) && canManageTimetable(role));
+  const isActiveProfile = Boolean(profile) && profile?.account_status === 'active';
+  const allowManageClasses = isAdminPreview || (isActiveProfile && canManageAcademicStructure(role));
+  const allowManageSubjects = isAdminPreview || (isActiveProfile && canManageAcademicStructure(role));
+  const allowManageAdmissions = isAdminPreview || (isActiveProfile && canManageAdmissions(role));
+  const allowMarkAttendance = isAdminPreview || (isActiveProfile && canMarkAttendance(role));
+  const allowManageTimetable = isAdminPreview || (isActiveProfile && canManageTimetable(role));
 
   // Memoize visible tabs across renders.
   const visibleTabs = useMemo<readonly AcademicsTab[]>(() => {

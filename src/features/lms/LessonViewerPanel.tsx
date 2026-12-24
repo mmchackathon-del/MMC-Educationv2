@@ -38,6 +38,7 @@ import type {
   LmsResourceRecord,
   LmsResourceType,
 } from '../../types';
+import { sanitizeSupabaseActionError } from '../../utils/adminControls';
 import {
   formatFileSize,
   isSafeResourceUrl,
@@ -177,8 +178,8 @@ export function LessonViewerPanel({
           is_completed: alreadyCompleted,
         }).then(() => onRefreshProgress()).catch(() => undefined);
       }
-    } catch {
-      setFeedback({ tone: 'error', message: lmsT.common.errorGeneric });
+    } catch (err) {
+      setFeedback({ tone: 'error', message: sanitizeSupabaseActionError(err, language) });
     } finally {
       setLoadingLesson(false);
     }
@@ -191,7 +192,7 @@ export function LessonViewerPanel({
     course.institution_id,
     course.id,
     onRefreshProgress,
-    lmsT.common.errorGeneric,
+    language,
   ]);
 
   // Load asynchronous data when dependencies change.
@@ -218,8 +219,8 @@ export function LessonViewerPanel({
         is_completed: !isCurrentCompleted,
       });
       await onRefreshProgress();
-    } catch {
-      setFeedback({ tone: 'error', message: lmsT.common.errorGeneric });
+    } catch (err) {
+      setFeedback({ tone: 'error', message: sanitizeSupabaseActionError(err, language) });
     } finally {
       setSubmitting(false);
     }
@@ -242,8 +243,8 @@ export function LessonViewerPanel({
       setModTitle('');
       setFeedback({ tone: 'success', message: lmsT.lessons.moduleCreated });
       await onRefreshOutline();
-    } catch {
-      setFeedback({ tone: 'error', message: lmsT.common.errorGeneric });
+    } catch (err) {
+      setFeedback({ tone: 'error', message: sanitizeSupabaseActionError(err, language) });
     } finally {
       setSubmitting(false);
     }
@@ -266,8 +267,8 @@ export function LessonViewerPanel({
       setChapTitle('');
       setFeedback({ tone: 'success', message: lmsT.lessons.chapterCreated });
       await onRefreshOutline();
-    } catch {
-      setFeedback({ tone: 'error', message: lmsT.common.errorGeneric });
+    } catch (err) {
+      setFeedback({ tone: 'error', message: sanitizeSupabaseActionError(err, language) });
     } finally {
       setSubmitting(false);
     }
@@ -308,8 +309,8 @@ export function LessonViewerPanel({
       setLesTranscript('');
       setFeedback({ tone: 'success', message: lmsT.lessons.lessonCreated });
       await onRefreshOutline();
-    } catch {
-      setFeedback({ tone: 'error', message: lmsT.common.errorGeneric });
+    } catch (err) {
+      setFeedback({ tone: 'error', message: sanitizeSupabaseActionError(err, language) });
     } finally {
       setSubmitting(false);
     }
@@ -348,7 +349,7 @@ export function LessonViewerPanel({
       else if (msg === 'file_invalid_type') setFeedback({ tone: 'error', message: lmsT.lessons.invalidFileType });
       else if (msg === 'invalid_video_url') setFeedback({ tone: 'error', message: lmsT.lessons.invalidVideoUrl });
       else if (msg === 'invalid_external_url') setFeedback({ tone: 'error', message: lmsT.lessons.invalidExternalUrl });
-      else setFeedback({ tone: 'error', message: lmsT.common.errorGeneric });
+      else setFeedback({ tone: 'error', message: sanitizeSupabaseActionError(err, language) });
     } finally {
       setSubmitting(false);
     }

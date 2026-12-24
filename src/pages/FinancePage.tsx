@@ -142,8 +142,9 @@ export default function FinancePage() {
   const isLive = isAuthenticated && Boolean(profile);
   const role: AppRole = profile?.primary_role ?? 'student';
 
-  const allowManage = isDemoMode || (Boolean(profile) && canManageFinance(role));
-  const allowOrgView = isDemoMode || (Boolean(profile) && canViewInstitutionFinance(role));
+  const isActiveProfile = Boolean(profile) && profile?.account_status === 'active';
+  const allowManage = isDemoMode || (isActiveProfile && canManageFinance(role));
+  const allowOrgView = isDemoMode || (isActiveProfile && canViewInstitutionFinance(role));
 
   // Memoize visible tabs across renders.
   const visibleTabs = useMemo<readonly FinanceTab[]>(() => {

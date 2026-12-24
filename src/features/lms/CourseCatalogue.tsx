@@ -20,6 +20,7 @@ import type {
   LmsCourseRecord,
   SubjectRecord,
 } from '../../types';
+import { sanitizeSupabaseActionError } from '../../utils/adminControls';
 import { validateCourseInput } from '../../utils/lms';
 
 /**
@@ -136,8 +137,8 @@ export function CourseCatalogue({
       setAvailableUntil('');
       setFeedback({ tone: 'success', message: lmsT.catalogue.courseCreated });
       await onRefresh();
-    } catch {
-      setFeedback({ tone: 'error', message: lmsT.common.errorGeneric });
+    } catch (err) {
+      setFeedback({ tone: 'error', message: sanitizeSupabaseActionError(err, language) });
     } finally {
       setSubmitting(false);
     }
@@ -154,8 +155,8 @@ export function CourseCatalogue({
       });
       setFeedback({ tone: 'success', message: lmsT.catalogue.statusUpdated });
       await onRefresh();
-    } catch {
-      setFeedback({ tone: 'error', message: lmsT.common.errorGeneric });
+    } catch (err) {
+      setFeedback({ tone: 'error', message: sanitizeSupabaseActionError(err, language) });
     } finally {
       setSubmitting(false);
     }

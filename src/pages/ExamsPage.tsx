@@ -86,10 +86,11 @@ export default function ExamsPage() {
   const role: AppRole = profile?.primary_role ?? 'student';
   const isPreview = APP_ENV.allowDemoMode && status === 'unconfigured';
 
-  const allowManageExams = isPreview || (Boolean(profile) && canManageExams(role));
-  const allowEnterMarks = isPreview || (Boolean(profile) && canEnterExamMarks(role));
-  const allowApprove = isPreview || (Boolean(profile) && canApproveExamResults(role));
-  const allowManageGrading = isPreview || (Boolean(profile) && canManageGradingConfig(role));
+  const isActiveProfile = Boolean(profile) && profile?.account_status === 'active';
+  const allowManageExams = isPreview || (isActiveProfile && canManageExams(role));
+  const allowEnterMarks = isPreview || (isActiveProfile && canEnterExamMarks(role));
+  const allowApprove = isPreview || (isActiveProfile && canApproveExamResults(role));
+  const allowManageGrading = isPreview || (isActiveProfile && canManageGradingConfig(role));
 
   // Memoize visible tabs across renders.
   const visibleTabs = useMemo<readonly ExamTab[]>(() => {

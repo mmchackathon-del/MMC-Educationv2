@@ -31,6 +31,7 @@ import type {
   InstitutionType,
 } from '../types';
 import { sanitizeSupabaseActionError } from '../utils/adminControls';
+import { isVerifiedSuperAdmin } from '../utils/rbac';
 
 /**
  * Module constant for page size.
@@ -47,7 +48,7 @@ export function InstitutionsManagePage() {
   const { refreshInstitutions } = useActiveInstitution();
   const workspaceT = getWorkspaceTranslations(language);
 
-  const isSuperAdmin = profile?.primary_role === 'super_admin';
+  const isSuperAdmin = isVerifiedSuperAdmin(profile);
   // Component state for items, total count, page, search, province, and 6 more.
   const [items, setItems] = useState<InstitutionDetailRecord[]>([]);
   const [totalCount, setTotalCount] = useState(0);

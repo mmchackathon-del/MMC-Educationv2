@@ -315,7 +315,11 @@ function AppRoutes() {
           </ProtectedRoute>
         );
       case '/dashboard/settings':
-        return <SettingsPage />;
+        return (
+          <ProtectedRoute allowUnconfiguredPreview>
+            <SettingsPage />
+          </ProtectedRoute>
+        );
       default:
         return <NotFoundPage />;
     }

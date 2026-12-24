@@ -556,3 +556,104 @@ export async function updateInstitutionMemberRole(
     throw toSupabaseActionError(error, 'Failed to update institution member role.');
   }
 }
+
+/**
+ * Non-sensitive public institution directory entry returned by list_public_active_institutions() (migration 0015).
+ */
+export interface PublicInstitutionSummary {
+  id: string;
+  name: string;
+  code: string;
+  institution_type: InstitutionType;
+  province: string;
+  district: string;
+  municipality: string | null;
+  logo_url: string | null;
+  description: string | null;
+  website: string | null;
+}
+
+/**
+ * Student-scoped view of their own institution verification / admission application.
+ */
+export interface OwnAdmissionRequest {
+  id: string;
+  institution_id: string;
+  applicant_name: string;
+  guardian_name: string;
+  guardian_phone: string;
+  previous_school: string | null;
+  status: 'submitted' | 'under_review' | 'accepted' | 'rejected' | 'enrolled';
+  notes: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+/**
+ * Browses active institutions using the non-sensitive public directory RPC (migration 0015).
+ */
+export async function fetchPublicActiveInstitutions(): Promise<PublicInstitutionSummary[]> {
+  if (!supabase) return [];
+  const { data, error } = await supabase.rpc('list_public_active_institutions');
+  if (error) {
+    throw toSupabaseActionError(error, 'Failed to load institutions directory.');
+  }
+  return (data ?? []) as PublicInstitutionSummary[];
+}
+
+/**
+ * Fetches the signed-in student's own submitted institution verification / admission requests.
+ */
+export async function fetchMyAdmissionApplications(
+  studentUserId: string
+): Promise<OwnAdmissionRequest[]> {
+  if (!supabase) return [];
+  const { data, error } = await supabase
+    .from('admission_applications')
+    .select(
+      'id, institution_id, applicant_name, guardian_name, guardian_phone, previous_school, status, notes, created_at, updated_at'
+    )
+    .eq('student_user_id', studentUserId)
+    .order('created_at', { ascending: false })
+    .limit(20);
+  if (error) {
+    throw toSupabaseActionError(error, 'Failed to load verification requests.');
+  }
+  return (data ?? []) as OwnAdmissionRequest[];
+}
+
+/**
+ * Submits a student's own institution verification / admission request strictly as 'submitted'.
+ */
+export async function submitOwnInstitutionVerification(input: {
+  institution_id: string;
+  student_user_id: string;
+  applicant_name: string;
+  guardian_name: string;
+  guardian_phone: string;
+  previous_school?: string | null;
+  notes?: string | null;
+}): Promise<OwnAdmissionRequest> {
+  if (!supabase) throw new Error('not_configured');
+  const { data, error } = await supabase
+    .from('admission_applications')
+    .insert({
+      institution_id: input.institution_id,
+      student_user_id: input.student_user_id,
+      applicant_name: input.applicant_name.trim(),
+      guardian_name: input.guardian_name.trim(),
+      guardian_phone: input.guardian_phone.trim(),
+      previous_school: input.previous_school?.trim() || null,
+      notes: input.notes?.trim() || null,
+      status: 'submitted',
+    })
+    .select(
+      'id, institution_id, applicant_name, guardian_name, guardian_phone, previous_school, status, notes, created_at, updated_at'
+    )
+    .single();
+  if (error || !data) {
+    throw toSupabaseActionError(error, 'Failed to submit verification request.');
+  }
+  return data as OwnAdmissionRequest;
+}
+
