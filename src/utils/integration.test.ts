@@ -88,6 +88,8 @@ test('verifies Stage 3 communication wiring, email resend errors, and reactive q
     'utf8'
   );
   assert.equal(bell.includes('/dashboard/communication?tab=notifications'), true);
+  assert.equal(bell.includes('role="dialog"'), true);
+  assert.equal(bell.includes('financeCommT.communication.notifications.viewAll'), true);
 
   const verifyEmail = fs.readFileSync(path.join(ROOT, 'src/pages/VerifyEmailPage.tsx'), 'utf8');
   assert.equal(verifyEmail.includes('if (!result.ok)'), true);
@@ -308,3 +310,47 @@ test('verifies Phase 14 profile read-only/edit UX and superadmin-only Roles & Ar
   assert.equal(profileSvc.includes('activeUid !== userId'), true);
 });
 
+// Verify: Phase 16 institution directory RPCs, atomic approval workflow, UI entry points, and demo cleanup sync.
+test('verifies Phase 16 institution selection workflow, RPCs, schema sync, and cleanup coverage', () => {
+  const m16 = fs.readFileSync(
+    path.join(ROOT, 'supabase/migrations/0016_phase16_institution_selection_directory.sql'),
+    'utf8'
+  );
+  assert.equal(m16.includes('list_public_institution_directory'), true);
+  assert.equal(m16.includes('get_public_institution_detail'), true);
+  assert.equal(m16.includes('decide_student_institution_request'), true);
+  assert.equal(m16.includes('idx_admissions_unique_pending_student'), true);
+  assert.equal(m16.includes('decision_notes'), true);
+
+  const completeSchema = fs.readFileSync(path.join(ROOT, 'supabase/complete_schema.sql'), 'utf8');
+  assert.equal(completeSchema.includes('list_public_institution_directory'), true);
+  assert.equal(completeSchema.includes('get_public_institution_detail'), true);
+  assert.equal(completeSchema.includes('decide_student_institution_request'), true);
+
+  const card = fs.readFileSync(
+    path.join(ROOT, 'src/features/institutions/StudentInstitutionVerificationCard.tsx'),
+    'utf8'
+  );
+  assert.equal(card.includes('id="institution-selection"'), true);
+  assert.equal(card.includes('fetchPublicInstitutionDirectory'), true);
+  assert.equal(card.includes('fetchPublicInstitutionDetail'), true);
+  assert.equal(card.includes('submitOwnInstitutionVerification'), true);
+  assert.equal(card.includes("'confirm'"), true);
+
+  const studentDash = fs.readFileSync(
+    path.join(ROOT, 'src/features/dashboards/StudentDashboard.tsx'),
+    'utf8'
+  );
+  assert.equal(studentDash.includes('/dashboard/profile#institution-selection'), true);
+  assert.equal(studentDash.includes('fetchMyAdmissionApplications'), true);
+
+  const enrollmentsPanel = fs.readFileSync(
+    path.join(ROOT, 'src/features/academics/EnrollmentsPanel.tsx'),
+    'utf8'
+  );
+  assert.equal(enrollmentsPanel.includes('decideStudentInstitutionRequest'), true);
+  assert.equal(enrollmentsPanel.includes('decisionNotes'), true);
+
+  const cleanup = fs.readFileSync(path.join(ROOT, 'supabase/demo/cleanup.sql'), 'utf8');
+  assert.equal(cleanup.includes('adm_decision_de000000-0000-4000-8000-'), true);
+});

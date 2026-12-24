@@ -97,8 +97,8 @@ export function sanitizeSupabaseActionError(error: unknown, language: Language =
 
   if (code === '42703' || msg.includes('does not exist') || code === 'PGRST202' || code === 'PGRST204') {
     return language === 'ne'
-      ? 'डेटाबेस माइग्रेसन अद्यावधिक छैन। कृपया सुपाबेस एसक्यूएल एडिटरमा नवीनतम माइग्रेसनहरू (0013–0015) लागू गर्नुहोस्।'
-      : 'Database schema or RPC update is required. Please apply migrations 0013–0015 in Supabase SQL Editor.';
+      ? 'डेटाबेस माइग्रेसन अद्यावधिक छैन। कृपया सुपाबेस एसक्यूएल एडिटरमा नवीनतम माइग्रेसनहरू (0013–0016) लागू गर्नुहोस्।'
+      : 'Database schema or RPC update is required. Please apply migrations 0013–0016 in Supabase SQL Editor.';
   }
 
   if (

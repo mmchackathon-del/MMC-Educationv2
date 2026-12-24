@@ -1179,10 +1179,17 @@ BEGIN
     AND id::text LIKE 'de000000-0000-4000-8000-07%'
     AND teacher_user_id IS NULL;
 
+  -- Assign only non-overlapping Grade 10 Section A slots to avoid prevent_timetable_conflict()
+  -- (100000000005 is Grade 11 A during Sunday Period 1, overlapping 100000000001).
   UPDATE public.timetable_entries
   SET teacher_user_id = v_super_id
   WHERE institution_id = v_svms_id
-    AND id::text LIKE 'de000000-0000-4000-8000-10%'
+    AND id IN (
+      'de000000-0000-4000-8000-100000000001'::uuid,
+      'de000000-0000-4000-8000-100000000002'::uuid,
+      'de000000-0000-4000-8000-100000000003'::uuid,
+      'de000000-0000-4000-8000-100000000004'::uuid
+    )
     AND teacher_user_id IS NULL;
 
   UPDATE public.lms_courses
@@ -1760,6 +1767,859 @@ BEGIN
       'Review your Grade 10 timetable, LMS courses, and published notices inside DEMO-SVMS-01.',
       '/dashboard/communication?tab=notices', 'demo_p2_student_welcome_2082',
       TIMESTAMPTZ '2025-07-01 12:00:00+05:45',
+      TIMESTAMPTZ '2025-07-01 09:00:00+05:45'
+    )
+  ) AS v(id, institution_id, recipient_user_id, category, title, body, action_url, dedupe_key, read_at, created_at)
+  WHERE NOT EXISTS (
+    SELECT 1 FROM public.notifications existing
+    WHERE existing.id = v.id
+       OR (existing.recipient_user_id = v.recipient_user_id AND existing.dedupe_key = v.dedupe_key)
+  );
+END;
+$$;
+
+-- =============================================================================
+-- 14. Phase 3 Enterprise-Grade Institutional Expansion (Idempotent & Safe)
+--     Enriches BOTH active institutions (DEMO-SVMS-01 and DEMO-ATC-02) with
+--     additional realistic departments, programs/classes, sections, subjects,
+--     non-conflicting Nepal timetable slots, published LMS courses, event &
+--     deadline notices, and NPR fee structures (ALL clearly marked Demo).
+--     IMPORTANT: Keeps DEMO-ATC-02 intentionally UN-ENROLLED for the live
+--     student account so Browse -> Detail -> Confirm -> Submit -> Admin
+--     Approve -> Active Membership works end-to-end during demonstrations.
+-- =============================================================================
+
+-- 14.1 Richer institutional profile descriptions (updates only untouched Phase 2 stubs).
+UPDATE public.institutions
+SET description = 'Sagarmatha Valley Model School is a fictional Bagmati Province higher secondary institution offering Science, Management, and Computing streams with bilingual Nepali/English delivery, laboratory practicals, and digital LMS tracking for MMC Education demonstrations.'
+WHERE id = 'de000000-0000-4000-8000-010000000001'::uuid
+  AND code = 'DEMO-SVMS-01'
+  AND description = 'Fictional sample higher secondary school seeded for MMC Education testing.';
+
+UPDATE public.institutions
+SET description = 'Annapurna Technical Campus is a fictional Gandaki Province technical college in Pokhara offering Diploma programs in Information Technology, Civil Engineering, and Electronics with hands-on labs, industry workshops, and semester-based evaluation for MMC Education demonstrations.'
+WHERE id = 'de000000-0000-4000-8000-010000000002'::uuid
+  AND code = 'DEMO-ATC-02'
+  AND description = 'Fictional sample technical campus seeded for MMC Education testing.';
+
+-- 14.2 Additional Departments (Prefix 03: 06–08)
+INSERT INTO public.departments (
+  id, institution_id, name, code, head_user_id, description, is_active
+)
+SELECT v.*
+FROM (VALUES
+  (
+    'de000000-0000-4000-8000-030000000006'::uuid,
+    'de000000-0000-4000-8000-010000000001'::uuid,
+    'Management & Commerce (Demo)', 'MGMT-DEMO', NULL::uuid,
+    'Accountancy, business economics, finance fundamentals, and entrepreneurship.', true
+  ),
+  (
+    'de000000-0000-4000-8000-030000000007'::uuid,
+    'de000000-0000-4000-8000-010000000002'::uuid,
+    'Electronics & Communication (Demo)', 'ECE-DEMO', NULL::uuid,
+    'Analog/digital circuits, microcontrollers, and embedded systems laboratories.', true
+  ),
+  (
+    'de000000-0000-4000-8000-030000000008'::uuid,
+    'de000000-0000-4000-8000-010000000002'::uuid,
+    'Applied Sciences & Humanities (Demo)', 'ASH-DEMO', NULL::uuid,
+    'Engineering mathematics, technical English, and applied physics foundation.', true
+  )
+) AS v(id, institution_id, name, code, head_user_id, description, is_active)
+WHERE NOT EXISTS (
+  SELECT 1 FROM public.departments existing
+  WHERE existing.id = v.id
+     OR (existing.institution_id = v.institution_id AND existing.code = v.code)
+);
+
+-- 14.3 Additional Programs / Academic Classes (Prefix 04: 06–09) & Sections (Prefix 05: 08–11)
+INSERT INTO public.academic_classes (
+  id, institution_id, session_id, department_id, name, grade_level,
+  section, class_teacher_id, capacity, education_level, room_number, is_active
+)
+SELECT v.*
+FROM (VALUES
+  (
+    'de000000-0000-4000-8000-040000000006'::uuid,
+    'de000000-0000-4000-8000-010000000001'::uuid,
+    'de000000-0000-4000-8000-020000000002'::uuid,
+    'de000000-0000-4000-8000-030000000001'::uuid,
+    'Grade 12 Science', '12', 'A', NULL::uuid, 36, 'higher_secondary'::public.education_level, 'Room 202', true
+  ),
+  (
+    'de000000-0000-4000-8000-040000000007'::uuid,
+    'de000000-0000-4000-8000-010000000001'::uuid,
+    'de000000-0000-4000-8000-020000000002'::uuid,
+    'de000000-0000-4000-8000-030000000006'::uuid,
+    'Grade 11 Management', '11', 'A', NULL::uuid, 42, 'higher_secondary'::public.education_level, 'Room 203', true
+  ),
+  (
+    'de000000-0000-4000-8000-040000000008'::uuid,
+    'de000000-0000-4000-8000-010000000002'::uuid,
+    'de000000-0000-4000-8000-020000000004'::uuid,
+    'de000000-0000-4000-8000-030000000004'::uuid,
+    'Diploma IT Sem 2', 'Semester 2', 'A', NULL::uuid, 48, 'college_university'::public.education_level, 'Lab 2', true
+  ),
+  (
+    'de000000-0000-4000-8000-040000000009'::uuid,
+    'de000000-0000-4000-8000-010000000002'::uuid,
+    'de000000-0000-4000-8000-020000000004'::uuid,
+    'de000000-0000-4000-8000-030000000007'::uuid,
+    'Diploma Electronics Sem 1', 'Semester 1', 'A', NULL::uuid, 40, 'college_university'::public.education_level, 'Lab 3', true
+  )
+) AS v(
+  id, institution_id, session_id, department_id, name, grade_level,
+  section, class_teacher_id, capacity, education_level, room_number, is_active
+)
+WHERE NOT EXISTS (
+  SELECT 1 FROM public.academic_classes existing
+  WHERE existing.id = v.id
+     OR (
+       existing.institution_id = v.institution_id
+       AND existing.session_id IS NOT DISTINCT FROM v.session_id
+       AND existing.name = v.name
+       AND existing.section = v.section
+     )
+);
+
+INSERT INTO public.class_sections (
+  id, institution_id, class_id, name, room_number, capacity, class_teacher_id, is_active
+)
+SELECT v.*
+FROM (VALUES
+  ('de000000-0000-4000-8000-050000000008'::uuid, 'de000000-0000-4000-8000-010000000001'::uuid, 'de000000-0000-4000-8000-040000000006'::uuid, 'A', 'Room 202', 36, NULL::uuid, true),
+  ('de000000-0000-4000-8000-050000000009'::uuid, 'de000000-0000-4000-8000-010000000001'::uuid, 'de000000-0000-4000-8000-040000000007'::uuid, 'A', 'Room 203', 42, NULL::uuid, true),
+  ('de000000-0000-4000-8000-050000000010'::uuid, 'de000000-0000-4000-8000-010000000002'::uuid, 'de000000-0000-4000-8000-040000000008'::uuid, 'A', 'Lab 2', 48, NULL::uuid, true),
+  ('de000000-0000-4000-8000-050000000011'::uuid, 'de000000-0000-4000-8000-010000000002'::uuid, 'de000000-0000-4000-8000-040000000009'::uuid, 'A', 'Lab 3', 40, NULL::uuid, true)
+) AS v(id, institution_id, class_id, name, room_number, capacity, class_teacher_id, is_active)
+WHERE NOT EXISTS (
+  SELECT 1 FROM public.class_sections existing
+  WHERE existing.id = v.id
+     OR (existing.class_id = v.class_id AND existing.name = v.name)
+);
+
+-- 14.4 Additional Subjects (Prefix 06: 09–14) & Class-Subjects (Prefix 07: 09–14)
+INSERT INTO public.subjects (
+  id, institution_id, department_id, name, code, education_level,
+  credit_hours, subject_type, description, is_active
+)
+SELECT v.*
+FROM (VALUES
+  ('de000000-0000-4000-8000-060000000009'::uuid, 'de000000-0000-4000-8000-010000000001'::uuid, 'de000000-0000-4000-8000-030000000006'::uuid, 'Accountancy Principles', 'ACC-11-D', 'higher_secondary'::public.education_level, 5.0, 'compulsory'::public.subject_type, 'Double-entry bookkeeping, trial balance, and financial statements.', true),
+  ('de000000-0000-4000-8000-060000000010'::uuid, 'de000000-0000-4000-8000-010000000001'::uuid, 'de000000-0000-4000-8000-030000000006'::uuid, 'Business Economics', 'ECO-11-D', 'higher_secondary'::public.education_level, 4.0, 'compulsory'::public.subject_type, 'Microeconomics, market structures, and Nepal economic indicators.', true),
+  ('de000000-0000-4000-8000-060000000011'::uuid, 'de000000-0000-4000-8000-010000000001'::uuid, 'de000000-0000-4000-8000-030000000001'::uuid, 'Chemistry (Grade 12)', 'CHM-12-D', 'higher_secondary'::public.education_level, 5.0, 'compulsory'::public.subject_type, 'Physical, inorganic, and organic chemistry with lab titration.', true),
+  ('de000000-0000-4000-8000-060000000012'::uuid, 'de000000-0000-4000-8000-010000000002'::uuid, 'de000000-0000-4000-8000-030000000004'::uuid, 'Web Technologies', 'IT-201-D', 'college_university'::public.education_level, 4.0, 'compulsory'::public.subject_type, 'Semantic HTML, responsive CSS, TypeScript, and REST APIs.', true),
+  ('de000000-0000-4000-8000-060000000013'::uuid, 'de000000-0000-4000-8000-010000000002'::uuid, 'de000000-0000-4000-8000-030000000004'::uuid, 'Computer Networks', 'IT-202-D', 'college_university'::public.education_level, 3.0, 'compulsory'::public.subject_type, 'OSI model, TCP/IP subnetting, routing, and network security basics.', true),
+  ('de000000-0000-4000-8000-060000000014'::uuid, 'de000000-0000-4000-8000-010000000002'::uuid, 'de000000-0000-4000-8000-030000000007'::uuid, 'Circuit Analysis', 'ECE-101-D', 'college_university'::public.education_level, 4.0, 'compulsory'::public.subject_type, 'DC/AC network theorems, RLC resonance, and oscilloscope lab.', true)
+) AS v(id, institution_id, department_id, name, code, education_level, credit_hours, subject_type, description, is_active)
+WHERE NOT EXISTS (
+  SELECT 1 FROM public.subjects existing
+  WHERE existing.id = v.id
+     OR (existing.institution_id = v.institution_id AND existing.code = v.code)
+);
+
+INSERT INTO public.class_subjects (
+  id, institution_id, class_id, section_id, subject_id, teacher_user_id, weekly_periods
+)
+SELECT v.*
+FROM (VALUES
+  ('de000000-0000-4000-8000-070000000009'::uuid, 'de000000-0000-4000-8000-010000000001'::uuid, 'de000000-0000-4000-8000-040000000007'::uuid, 'de000000-0000-4000-8000-050000000009'::uuid, 'de000000-0000-4000-8000-060000000009'::uuid, NULL::uuid, 5),
+  ('de000000-0000-4000-8000-070000000010'::uuid, 'de000000-0000-4000-8000-010000000001'::uuid, 'de000000-0000-4000-8000-040000000007'::uuid, 'de000000-0000-4000-8000-050000000009'::uuid, 'de000000-0000-4000-8000-060000000010'::uuid, NULL::uuid, 4),
+  ('de000000-0000-4000-8000-070000000011'::uuid, 'de000000-0000-4000-8000-010000000001'::uuid, 'de000000-0000-4000-8000-040000000006'::uuid, 'de000000-0000-4000-8000-050000000008'::uuid, 'de000000-0000-4000-8000-060000000011'::uuid, NULL::uuid, 6),
+  ('de000000-0000-4000-8000-070000000012'::uuid, 'de000000-0000-4000-8000-010000000002'::uuid, 'de000000-0000-4000-8000-040000000008'::uuid, 'de000000-0000-4000-8000-050000000010'::uuid, 'de000000-0000-4000-8000-060000000012'::uuid, NULL::uuid, 5),
+  ('de000000-0000-4000-8000-070000000013'::uuid, 'de000000-0000-4000-8000-010000000002'::uuid, 'de000000-0000-4000-8000-040000000008'::uuid, 'de000000-0000-4000-8000-050000000010'::uuid, 'de000000-0000-4000-8000-060000000013'::uuid, NULL::uuid, 4),
+  ('de000000-0000-4000-8000-070000000014'::uuid, 'de000000-0000-4000-8000-010000000002'::uuid, 'de000000-0000-4000-8000-040000000009'::uuid, 'de000000-0000-4000-8000-050000000011'::uuid, 'de000000-0000-4000-8000-060000000014'::uuid, NULL::uuid, 5)
+) AS v(id, institution_id, class_id, section_id, subject_id, teacher_user_id, weekly_periods)
+WHERE NOT EXISTS (
+  SELECT 1 FROM public.class_subjects existing
+  WHERE existing.id = v.id
+     OR (
+       existing.class_id = v.class_id
+       AND existing.section_id IS NOT DISTINCT FROM v.section_id
+       AND existing.subject_id = v.subject_id
+     )
+);
+
+-- 14.5 Additional Non-Conflicting Timetable Slots (Prefix 10: 08–14)
+--      teacher_user_id intentionally NULL to guarantee zero conflict with
+--      trg_prevent_timetable_conflict across all demo installations.
+INSERT INTO public.timetable_entries (
+  id, institution_id, session_id, class_id, section_id,
+  day_of_week, period_id, subject_id, teacher_user_id, room_number
+)
+SELECT v.*
+FROM (VALUES
+  ('de000000-0000-4000-8000-100000000008'::uuid, 'de000000-0000-4000-8000-010000000001'::uuid, 'de000000-0000-4000-8000-020000000002'::uuid, 'de000000-0000-4000-8000-040000000002'::uuid, 'de000000-0000-4000-8000-050000000003'::uuid, 2, 'de000000-0000-4000-8000-090000000001'::uuid, 'de000000-0000-4000-8000-060000000001'::uuid, NULL::uuid, 'Room 102'),
+  ('de000000-0000-4000-8000-100000000009'::uuid, 'de000000-0000-4000-8000-010000000001'::uuid, 'de000000-0000-4000-8000-020000000002'::uuid, 'de000000-0000-4000-8000-040000000002'::uuid, 'de000000-0000-4000-8000-050000000003'::uuid, 3, 'de000000-0000-4000-8000-090000000002'::uuid, 'de000000-0000-4000-8000-060000000002'::uuid, NULL::uuid, 'Science Lab'),
+  ('de000000-0000-4000-8000-100000000010'::uuid, 'de000000-0000-4000-8000-010000000001'::uuid, 'de000000-0000-4000-8000-020000000002'::uuid, 'de000000-0000-4000-8000-040000000002'::uuid, 'de000000-0000-4000-8000-050000000003'::uuid, 4, 'de000000-0000-4000-8000-090000000001'::uuid, 'de000000-0000-4000-8000-060000000003'::uuid, NULL::uuid, 'Room 102'),
+  ('de000000-0000-4000-8000-100000000011'::uuid, 'de000000-0000-4000-8000-010000000001'::uuid, 'de000000-0000-4000-8000-020000000002'::uuid, 'de000000-0000-4000-8000-040000000007'::uuid, 'de000000-0000-4000-8000-050000000009'::uuid, 0, 'de000000-0000-4000-8000-090000000001'::uuid, 'de000000-0000-4000-8000-060000000009'::uuid, NULL::uuid, 'Room 203'),
+  ('de000000-0000-4000-8000-100000000012'::uuid, 'de000000-0000-4000-8000-010000000001'::uuid, 'de000000-0000-4000-8000-020000000002'::uuid, 'de000000-0000-4000-8000-040000000006'::uuid, 'de000000-0000-4000-8000-050000000008'::uuid, 1, 'de000000-0000-4000-8000-090000000002'::uuid, 'de000000-0000-4000-8000-060000000011'::uuid, NULL::uuid, 'Chemistry Lab'),
+  ('de000000-0000-4000-8000-100000000013'::uuid, 'de000000-0000-4000-8000-010000000002'::uuid, 'de000000-0000-4000-8000-020000000004'::uuid, 'de000000-0000-4000-8000-040000000008'::uuid, 'de000000-0000-4000-8000-050000000010'::uuid, 1, 'de000000-0000-4000-8000-090000000006'::uuid, 'de000000-0000-4000-8000-060000000012'::uuid, NULL::uuid, 'Lab 2'),
+  ('de000000-0000-4000-8000-100000000014'::uuid, 'de000000-0000-4000-8000-010000000002'::uuid, 'de000000-0000-4000-8000-020000000004'::uuid, 'de000000-0000-4000-8000-040000000009'::uuid, 'de000000-0000-4000-8000-050000000011'::uuid, 2, 'de000000-0000-4000-8000-090000000007'::uuid, 'de000000-0000-4000-8000-060000000014'::uuid, NULL::uuid, 'Lab 3')
+) AS v(
+  id, institution_id, session_id, class_id, section_id,
+  day_of_week, period_id, subject_id, teacher_user_id, room_number
+)
+WHERE NOT EXISTS (
+  SELECT 1 FROM public.timetable_entries existing
+  WHERE existing.id = v.id
+     OR (
+       existing.class_id = v.class_id
+       AND existing.section_id IS NOT DISTINCT FROM v.section_id
+       AND existing.day_of_week = v.day_of_week
+       AND existing.period_id = v.period_id
+     )
+);
+
+-- 14.6 Additional Published LMS Courses for DEMO-ATC-02 (so Institution Detail shows real courses!)
+INSERT INTO public.lms_courses (
+  id, institution_id, class_id, section_id, subject_id, instructor_id,
+  title, code, description, status, available_from, available_until, discussions_enabled, created_by
+)
+SELECT v.*
+FROM (VALUES
+  (
+    'de000000-0000-4000-8000-110000000005'::uuid,
+    'de000000-0000-4000-8000-010000000002'::uuid,
+    'de000000-0000-4000-8000-040000000004'::uuid,
+    'de000000-0000-4000-8000-050000000006'::uuid,
+    'de000000-0000-4000-8000-060000000007'::uuid,
+    NULL::uuid,
+    'Database Systems & SQL Lab (Demo)',
+    'LMS-IT102-D',
+    'Relational schema modeling, normalization, transactions, and PostgreSQL hands-on lab work.',
+    'published'::public.course_status,
+    DATE '2026-01-05', NULL::date, true, NULL::uuid
+  ),
+  (
+    'de000000-0000-4000-8000-110000000006'::uuid,
+    'de000000-0000-4000-8000-010000000002'::uuid,
+    'de000000-0000-4000-8000-040000000008'::uuid,
+    'de000000-0000-4000-8000-050000000010'::uuid,
+    'de000000-0000-4000-8000-060000000012'::uuid,
+    NULL::uuid,
+    'Web Technologies Foundations (Demo)',
+    'LMS-IT201-D',
+    'Accessible semantic HTML, responsive design, TypeScript fundamentals, and modern API integration.',
+    'published'::public.course_status,
+    DATE '2026-01-10', NULL::date, true, NULL::uuid
+  )
+) AS v(
+  id, institution_id, class_id, section_id, subject_id, instructor_id,
+  title, code, description, status, available_from, available_until, discussions_enabled, created_by
+)
+WHERE NOT EXISTS (
+  SELECT 1 FROM public.lms_courses existing
+  WHERE existing.id = v.id
+     OR (existing.institution_id = v.institution_id AND existing.code = v.code)
+);
+
+-- 14.7 Additional Notices: Academic Events, Workshops & Deadlines (Prefix 26: 06–10)
+INSERT INTO public.notices (
+  id, institution_id, title, body, audience, target_class_id,
+  status, priority, scheduled_for, published_at, created_by
+)
+SELECT v.*
+FROM (VALUES
+  (
+    'de000000-0000-4000-8000-260000000006'::uuid,
+    'de000000-0000-4000-8000-010000000001'::uuid,
+    'Annual Science & Robotics Exhibition 2082 (Demo)',
+    'Teams from Grade 9 to Grade 12 are invited to register working prototypes with the Science & Technology department before Shrawan 15.',
+    'students'::public.notice_audience, NULL::uuid,
+    'published'::public.notice_status, 'normal',
+    NULL::timestamptz, TIMESTAMPTZ '2025-07-04 09:30:00+05:45', NULL::uuid
+  ),
+  (
+    'de000000-0000-4000-8000-260000000007'::uuid,
+    'de000000-0000-4000-8000-010000000001'::uuid,
+    'Internal Assessment Deadline — Shrawan 20 (Demo)',
+    'All Grade 10 learners must upload practical records and mathematics problem sets via the LMS Assignments tab prior to the deadline.',
+    'class_specific'::public.notice_audience, 'de000000-0000-4000-8000-040000000002'::uuid,
+    'published'::public.notice_status, 'high',
+    NULL::timestamptz, TIMESTAMPTZ '2025-07-05 11:00:00+05:45', NULL::uuid
+  ),
+  (
+    'de000000-0000-4000-8000-260000000008'::uuid,
+    'de000000-0000-4000-8000-010000000001'::uuid,
+    'Inter-House Sports Week Calendar (Demo)',
+    'Athletic heats, football qualifiers, and table tennis finals run Sunday through Thursday during the final week of Bhadra.',
+    'institution_all'::public.notice_audience, NULL::uuid,
+    'scheduled'::public.notice_status, 'normal',
+    TIMESTAMPTZ '2026-08-25 08:00:00+05:45', NULL::timestamptz, NULL::uuid
+  ),
+  (
+    'de000000-0000-4000-8000-260000000009'::uuid,
+    'de000000-0000-4000-8000-010000000002'::uuid,
+    'Diploma IT Hackathon & Industry Talk (Demo)',
+    'Two-day Pokhara campus hackathon featuring guest mentors covering web accessibility, SQL performance, and cloud deployment.',
+    'students'::public.notice_audience, NULL::uuid,
+    'published'::public.notice_status, 'high',
+    NULL::timestamptz, TIMESTAMPTZ '2026-02-10 09:00:00+05:45', NULL::uuid
+  ),
+  (
+    'de000000-0000-4000-8000-260000000010'::uuid,
+    'de000000-0000-4000-8000-010000000002'::uuid,
+    'Semester 1 Scholarship Application Window (Demo)',
+    'Eligible students may submit merit and community grant documentation to the administration desk before the semester billing cutoff.',
+    'institution_all'::public.notice_audience, NULL::uuid,
+    'published'::public.notice_status, 'normal',
+    NULL::timestamptz, TIMESTAMPTZ '2026-01-20 10:00:00+05:45', NULL::uuid
+  )
+) AS v(
+  id, institution_id, title, body, audience, target_class_id,
+  status, priority, scheduled_for, published_at, created_by
+)
+WHERE NOT EXISTS (SELECT 1 FROM public.notices existing WHERE existing.id = v.id);
+
+-- 14.8 Additional Demo Fee Structures (Prefix 23: 05–07 — NPR only, clearly marked Demo)
+INSERT INTO public.fee_structures (
+  id, institution_id, academic_session_id, class_id, name, category,
+  frequency, amount_npr, currency, due_date, description, is_optional, is_active, created_by
+)
+SELECT v.*
+FROM (VALUES
+  ('de000000-0000-4000-8000-230000000005'::uuid, 'de000000-0000-4000-8000-010000000001'::uuid, 'de000000-0000-4000-8000-020000000002'::uuid, 'de000000-0000-4000-8000-040000000002'::uuid, 'Computer Lab & Library Fee (Demo)', 'laboratory'::public.fee_category, 'annual'::public.fee_billing_frequency, 3500.00, 'NPR', DATE '2025-08-01', '[DEMO — NOT A REAL TRANSACTION] Sample annual lab and library charge.', false, true, NULL::uuid),
+  ('de000000-0000-4000-8000-230000000006'::uuid, 'de000000-0000-4000-8000-010000000002'::uuid, 'de000000-0000-4000-8000-020000000004'::uuid, 'de000000-0000-4000-8000-040000000005'::uuid, 'Diploma Civil Semester 1 Tuition (Demo)', 'tuition'::public.fee_category, 'semester'::public.fee_billing_frequency, 30000.00, 'NPR', DATE '2026-02-15', '[DEMO — NOT A REAL TRANSACTION] Sample semester tuition for Civil Engineering.', false, true, NULL::uuid),
+  ('de000000-0000-4000-8000-230000000007'::uuid, 'de000000-0000-4000-8000-010000000002'::uuid, 'de000000-0000-4000-8000-020000000004'::uuid, 'de000000-0000-4000-8000-040000000004'::uuid, 'IT Workshop & Lab Kit Fee (Demo)', 'laboratory'::public.fee_category, 'semester'::public.fee_billing_frequency, 4500.00, 'NPR', DATE '2026-02-20', '[DEMO — NOT A REAL TRANSACTION] Sample workshop and lab consumables charge.', false, true, NULL::uuid)
+) AS v(id, institution_id, academic_session_id, class_id, name, category, frequency, amount_npr, currency, due_date, description, is_optional, is_active, created_by)
+WHERE NOT EXISTS (SELECT 1 FROM public.fee_structures existing WHERE existing.id = v.id);
+
+-- 14.9 Additional Admission Requests (Prefix 08: 07–08) for richer Admissions review queues
+INSERT INTO public.admission_applications (
+  id, institution_id, session_id, applicant_name, date_of_birth, gender,
+  guardian_name, guardian_phone, guardian_email, target_class_id,
+  previous_school, address, status, student_user_id, notes
+)
+SELECT v.*
+FROM (VALUES
+  (
+    'de000000-0000-4000-8000-080000000007'::uuid,
+    'de000000-0000-4000-8000-010000000001'::uuid,
+    'de000000-0000-4000-8000-020000000002'::uuid,
+    'Kiran Fictional Basnet', DATE '2009-04-12', 'male',
+    'Narayan Fictional Basnet', '+977-9800000107', 'narayan.basnet.demo@example.invalid',
+    'de000000-0000-4000-8000-040000000007'::uuid,
+    'Demo Himalayan Secondary', 'Maitidevi, Kathmandu (Fictional)',
+    'submitted'::public.admission_status, NULL::uuid,
+    'Applying for Grade 11 Management stream; SEE marksheet attached at office.'
+  ),
+  (
+    'de000000-0000-4000-8000-080000000008'::uuid,
+    'de000000-0000-4000-8000-010000000002'::uuid,
+    'de000000-0000-4000-8000-020000000004'::uuid,
+    'Anjali Fictional Rana', DATE '2007-12-03', 'female',
+    'Tek Fictional Rana', '+977-9800000108', 'tek.rana.demo@example.invalid',
+    'de000000-0000-4000-8000-040000000009'::uuid,
+    'Demo Seti Valley High School', 'Amarsingh Chowk, Pokhara (Fictional)',
+    'under_review'::public.admission_status, NULL::uuid,
+    'Diploma Electronics Semester 1 placement review in progress.'
+  )
+) AS v(
+  id, institution_id, session_id, applicant_name, date_of_birth, gender,
+  guardian_name, guardian_phone, guardian_email, target_class_id,
+  previous_school, address, status, student_user_id, notes
+)
+WHERE NOT EXISTS (
+  SELECT 1 FROM public.admission_applications existing WHERE existing.id = v.id
+);
+
+-- 14.10 Second User-Bound Demo Conversation Thread (Scholarship & Science Lab)
+DO $$
+DECLARE
+  v_super_id   constant uuid := '02ec02ac-685f-487c-be89-ac7fd350807e'::uuid;
+  v_student_id constant uuid := '663dd99d-ba99-4735-9c5c-7ec1b75ae5f8'::uuid;
+  v_svms_id    constant uuid := 'de000000-0000-4000-8000-010000000001'::uuid;
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM public.profiles
+    WHERE id = v_super_id AND lower(email) = 'deepakkarki691@gmail.com'
+      AND primary_role = 'super_admin'::public.app_role AND account_status = 'active'::public.account_status
+  ) OR NOT EXISTS (
+    SELECT 1 FROM public.profiles
+    WHERE id = v_student_id AND lower(email) = 'deepak.k.xettri@gmail.com'
+      AND primary_role = 'student'::public.app_role AND account_status = 'active'::public.account_status
+  ) THEN
+    RETURN;
+  END IF;
+
+  INSERT INTO public.conversations (
+    id, institution_id, subject, conversation_type, created_by, last_message_at, is_archived
+  )
+  SELECT
+    'de000000-0000-4000-8000-430000000002'::uuid,
+    v_svms_id,
+    'Science Lab Schedule & Scholarship Renewal (Demo)',
+    'direct_teacher_student'::public.conversation_type,
+    v_student_id,
+    TIMESTAMPTZ '2025-07-07 14:20:00+05:45',
+    false
+  WHERE NOT EXISTS (
+    SELECT 1 FROM public.conversations existing
+    WHERE existing.id = 'de000000-0000-4000-8000-430000000002'::uuid
+  );
+
+  INSERT INTO public.conversation_participants (id, conversation_id, user_id, last_read_at, joined_at)
+  SELECT v.*
+  FROM (VALUES
+    ('de000000-0000-4000-8000-440000000003'::uuid, 'de000000-0000-4000-8000-430000000002'::uuid, v_super_id,   TIMESTAMPTZ '2025-07-07 14:20:00+05:45', TIMESTAMPTZ '2025-07-07 13:50:00+05:45'),
+    ('de000000-0000-4000-8000-440000000004'::uuid, 'de000000-0000-4000-8000-430000000002'::uuid, v_student_id, TIMESTAMPTZ '2025-07-07 14:05:00+05:45', TIMESTAMPTZ '2025-07-07 13:50:00+05:45')
+  ) AS v(id, conversation_id, user_id, last_read_at, joined_at)
+  WHERE NOT EXISTS (
+    SELECT 1 FROM public.conversation_participants existing
+    WHERE existing.id = v.id
+       OR (existing.conversation_id = v.conversation_id AND existing.user_id = v.user_id)
+  );
+
+  INSERT INTO public.messages (id, institution_id, conversation_id, sender_user_id, body, created_at)
+  SELECT v.*
+  FROM (VALUES
+    (
+      'de000000-0000-4000-8000-450000000004'::uuid,
+      v_svms_id, 'de000000-0000-4000-8000-430000000002'::uuid, v_student_id,
+      'Namaste Admin! With my Final Term 2081 GPA 3.80 result published, is my Merit Scholarship renewed automatically for 2082 BS?',
+      TIMESTAMPTZ '2025-07-07 13:55:00+05:45'
+    ),
+    (
+      'de000000-0000-4000-8000-450000000005'::uuid,
+      v_svms_id, 'de000000-0000-4000-8000-430000000002'::uuid, v_super_id,
+      'Yes! Your 50% Academic Merit Scholarship (Demo) is active for 2082 BS. You can verify the adjusted tuition ledger under Finance & Fees.',
+      TIMESTAMPTZ '2025-07-07 14:20:00+05:45'
+    )
+  ) AS v(id, institution_id, conversation_id, sender_user_id, body, created_at)
+  WHERE NOT EXISTS (SELECT 1 FROM public.messages existing WHERE existing.id = v.id);
+END;
+$$;
+
+-- =============================================================================
+-- 15. Secondary Student Account Demo Data (cavyaaaa@gmail.com)
+--     Looks up the live student UUID dynamically from public.profiles — NEVER
+--     invents a UUID, NEVER touches auth.users, and NEVER modifies roles/status.
+--     If cavyaaaa@gmail.com is not yet registered as an active student, this
+--     section emits a NOTICE and skips cleanly.
+--     Leaves DEMO-ATC-02 un-enrolled so this student can also test the live
+--     Choose Institution -> Detail -> Confirm -> Admin Approve workflow.
+-- =============================================================================
+DO $$
+DECLARE
+  v_super_id    uuid;
+  v_student2_id uuid;
+  v_svms_id     constant uuid := 'de000000-0000-4000-8000-010000000001'::uuid;
+  v_sess_2082   constant uuid := 'de000000-0000-4000-8000-020000000002'::uuid;
+  v_cls_g10     constant uuid := 'de000000-0000-4000-8000-040000000002'::uuid;
+  v_sec_g10a    constant uuid := 'de000000-0000-4000-8000-050000000003'::uuid;
+  v_sub_math    constant uuid := 'de000000-0000-4000-8000-060000000001'::uuid;
+  v_sub_sci     constant uuid := 'de000000-0000-4000-8000-060000000002'::uuid;
+  v_course_m10  constant uuid := 'de000000-0000-4000-8000-110000000001'::uuid;
+  v_course_s10  constant uuid := 'de000000-0000-4000-8000-110000000002'::uuid;
+BEGIN
+  SELECT id INTO v_student2_id
+  FROM public.profiles
+  WHERE lower(email) = 'cavyaaaa@gmail.com'
+    AND primary_role = 'student'::public.app_role
+    AND account_status = 'active'::public.account_status
+  LIMIT 1;
+
+  IF v_student2_id IS NULL THEN
+    RAISE NOTICE
+      'Skipping Section 15 demo records for cavyaaaa@gmail.com (no matching active student profile found).';
+    RETURN;
+  END IF;
+
+  SELECT id INTO v_super_id
+  FROM public.profiles
+  WHERE lower(email) = 'deepakkarki691@gmail.com'
+    AND primary_role = 'super_admin'::public.app_role
+    AND account_status = 'active'::public.account_status
+  LIMIT 1;
+
+  -- 15.1 Active Student Membership in DEMO-SVMS-01 (keeps DEMO-ATC-02 un-enrolled)
+  INSERT INTO public.institution_memberships (
+    id, user_id, institution_id, role_key, status,
+    student_id_number, class_name, section_name,
+    subjects, admin_notes
+  )
+  SELECT
+    'de000000-0000-4000-8000-280000000003'::uuid,
+    v_student2_id,
+    v_svms_id,
+    'student'::public.app_role,
+    'active'::public.membership_status,
+    'DEMO-SVMS-G10-002',
+    'Grade 10',
+    'A',
+    '{}'::text[],
+    'Seeded by /supabase/demo/seed.sql for cavyaaaa@gmail.com. Safe to remove via cleanup.sql.'
+  WHERE NOT EXISTS (
+    SELECT 1 FROM public.institution_memberships existing
+    WHERE existing.id = 'de000000-0000-4000-8000-280000000003'::uuid
+       OR (
+         existing.user_id = v_student2_id
+         AND existing.institution_id = v_svms_id
+         AND existing.role_key = 'student'::public.app_role
+       )
+  );
+
+  -- 15.2 Student Enrollment (Grade 10 Section A, Roll 2)
+  INSERT INTO public.student_enrollments (
+    id, institution_id, session_id, student_user_id, class_id, section_id,
+    student_id_number, roll_number, enrollment_date, status, notes
+  )
+  SELECT
+    'de000000-0000-4000-8000-290000000002'::uuid,
+    v_svms_id,
+    v_sess_2082,
+    v_student2_id,
+    v_cls_g10,
+    v_sec_g10a,
+    'DEMO-SVMS-G10-002',
+    2,
+    DATE '2025-04-14',
+    'active'::public.enrollment_status,
+    'Demo Grade 10 Section A enrollment for cavyaaaa@gmail.com.'
+  WHERE NOT EXISTS (
+    SELECT 1 FROM public.student_enrollments existing
+    WHERE existing.id = 'de000000-0000-4000-8000-290000000002'::uuid
+       OR (existing.institution_id = v_svms_id AND existing.student_id_number = 'DEMO-SVMS-G10-002')
+       OR (existing.institution_id = v_svms_id AND existing.session_id = v_sess_2082 AND existing.student_user_id = v_student2_id AND existing.status = 'active')
+  );
+
+  -- 15.3 Daily Attendance Records (Prefix 30: 08–12)
+  INSERT INTO public.attendance_records (
+    id, institution_id, session_id, class_id, section_id, subject_id,
+    student_user_id, enrollment_id, attendance_date, bs_date_label,
+    status, marked_by, remarks
+  )
+  SELECT v.*
+  FROM (VALUES
+    ('de000000-0000-4000-8000-300000000008'::uuid, v_svms_id, v_sess_2082, v_cls_g10, v_sec_g10a, NULL::uuid, v_student2_id, 'de000000-0000-4000-8000-290000000002'::uuid, DATE '2025-07-06', '2082-03-22 BS', 'present'::public.attendance_status, v_super_id, 'On time (Demo)'),
+    ('de000000-0000-4000-8000-300000000009'::uuid, v_svms_id, v_sess_2082, v_cls_g10, v_sec_g10a, NULL::uuid, v_student2_id, 'de000000-0000-4000-8000-290000000002'::uuid, DATE '2025-07-07', '2082-03-23 BS', 'present'::public.attendance_status, v_super_id, 'On time (Demo)'),
+    ('de000000-0000-4000-8000-300000000010'::uuid, v_svms_id, v_sess_2082, v_cls_g10, v_sec_g10a, NULL::uuid, v_student2_id, 'de000000-0000-4000-8000-290000000002'::uuid, DATE '2025-07-08', '2082-03-24 BS', 'present'::public.attendance_status, v_super_id, 'On time (Demo)'),
+    ('de000000-0000-4000-8000-300000000011'::uuid, v_svms_id, v_sess_2082, v_cls_g10, v_sec_g10a, NULL::uuid, v_student2_id, 'de000000-0000-4000-8000-290000000002'::uuid, DATE '2025-07-09', '2082-03-25 BS', 'late'::public.attendance_status,    v_super_id, 'Arrived 5 minutes late (Demo)'),
+    ('de000000-0000-4000-8000-300000000012'::uuid, v_svms_id, v_sess_2082, v_cls_g10, v_sec_g10a, NULL::uuid, v_student2_id, 'de000000-0000-4000-8000-290000000002'::uuid, DATE '2025-07-10', '2082-03-26 BS', 'excused'::public.attendance_status, v_super_id, 'Family event leave approved (Demo)')
+  ) AS v(
+    id, institution_id, session_id, class_id, section_id, subject_id,
+    student_user_id, enrollment_id, attendance_date, bs_date_label,
+    status, marked_by, remarks
+  )
+  WHERE NOT EXISTS (
+    SELECT 1 FROM public.attendance_records existing
+    WHERE existing.id = v.id
+       OR (
+         existing.class_id = v.class_id
+         AND existing.subject_id IS NULL
+         AND existing.student_user_id = v.student_user_id
+         AND existing.attendance_date = v.attendance_date
+       )
+  );
+
+  -- 15.4 LMS Course Enrollments, Progress, Submission & Discussion Reply (Prefixes 31–34)
+  INSERT INTO public.lms_course_enrollments (
+    id, institution_id, course_id, student_user_id, enrolled_at, last_lesson_id
+  )
+  SELECT v.*
+  FROM (VALUES
+    ('de000000-0000-4000-8000-310000000003'::uuid, v_svms_id, v_course_m10, v_student2_id, TIMESTAMPTZ '2025-04-16 09:30:00+05:45', 'de000000-0000-4000-8000-140000000001'::uuid),
+    ('de000000-0000-4000-8000-310000000004'::uuid, v_svms_id, v_course_s10, v_student2_id, TIMESTAMPTZ '2025-04-16 09:35:00+05:45', 'de000000-0000-4000-8000-140000000003'::uuid)
+  ) AS v(id, institution_id, course_id, student_user_id, enrolled_at, last_lesson_id)
+  WHERE NOT EXISTS (
+    SELECT 1 FROM public.lms_course_enrollments existing
+    WHERE existing.id = v.id
+       OR (existing.course_id = v.course_id AND existing.student_user_id = v.student_user_id)
+  );
+
+  INSERT INTO public.lms_lesson_progress (
+    id, institution_id, course_id, lesson_id, student_user_id,
+    is_completed, completed_at, last_accessed_at
+  )
+  SELECT v.*
+  FROM (VALUES
+    ('de000000-0000-4000-8000-320000000004'::uuid, v_svms_id, v_course_m10, 'de000000-0000-4000-8000-140000000001'::uuid, v_student2_id, true,  TIMESTAMPTZ '2025-07-03 17:10:00+05:45', TIMESTAMPTZ '2025-07-03 17:10:00+05:45'),
+    ('de000000-0000-4000-8000-320000000005'::uuid, v_svms_id, v_course_s10, 'de000000-0000-4000-8000-140000000003'::uuid, v_student2_id, false, NULL::timestamptz,                         TIMESTAMPTZ '2025-07-06 18:00:00+05:45')
+  ) AS v(id, institution_id, course_id, lesson_id, student_user_id, is_completed, completed_at, last_accessed_at)
+  WHERE NOT EXISTS (
+    SELECT 1 FROM public.lms_lesson_progress existing
+    WHERE existing.id = v.id
+       OR (existing.lesson_id = v.lesson_id AND existing.student_user_id = v.student_user_id)
+  );
+
+  INSERT INTO public.lms_assignment_submissions (
+    id, institution_id, course_id, assignment_id, student_user_id,
+    answer_text, attempt_number, status, submitted_at
+  )
+  SELECT
+    'de000000-0000-4000-8000-330000000002'::uuid,
+    v_svms_id,
+    v_course_m10,
+    'de000000-0000-4000-8000-160000000001'::uuid,
+    v_student2_id,
+    '[DEMO SUBMISSION] Submitted Venn diagram exercise solutions with labeled set diagrams and complement checks for Exercise 1.',
+    1,
+    'submitted'::public.submission_status,
+    TIMESTAMPTZ '2025-07-06 18:20:00+05:45'
+  WHERE NOT EXISTS (
+    SELECT 1 FROM public.lms_assignment_submissions existing
+    WHERE existing.id = 'de000000-0000-4000-8000-330000000002'::uuid
+       OR (existing.assignment_id = 'de000000-0000-4000-8000-160000000001'::uuid AND existing.student_user_id = v_student2_id)
+  );
+
+  IF EXISTS (
+    SELECT 1 FROM public.lms_discussions
+    WHERE id = 'de000000-0000-4000-8000-340000000001'::uuid
+  ) THEN
+    INSERT INTO public.lms_discussions (
+      id, institution_id, course_id, parent_id, author_user_id, title, body, is_pinned, created_at
+    )
+    SELECT
+      'de000000-0000-4000-8000-340000000003'::uuid,
+      v_svms_id, v_course_m10, 'de000000-0000-4000-8000-340000000001'::uuid, v_student2_id,
+      NULL::text,
+      'Could we also share one extra practice problem on symmetric difference before Friday?',
+      false, TIMESTAMPTZ '2025-07-04 19:15:00+05:45'
+    WHERE NOT EXISTS (
+      SELECT 1 FROM public.lms_discussions existing
+      WHERE existing.id = 'de000000-0000-4000-8000-340000000003'::uuid
+    );
+  END IF;
+
+  -- 15.5 Submitted Exam Marks for First Term 2082 (only while in marks_entry)
+  IF EXISTS (
+    SELECT 1 FROM public.examinations
+    WHERE id = 'de000000-0000-4000-8000-190000000001'::uuid
+      AND status = 'marks_entry'::public.exam_status
+  ) THEN
+    INSERT INTO public.student_exam_marks (
+      id, institution_id, examination_id, exam_schedule_id, class_id, subject_id,
+      student_user_id, theory_marks, practical_marks, is_absent, remarks, status, entered_by
+    )
+    SELECT v.*
+    FROM (VALUES
+      ('de000000-0000-4000-8000-350000000005'::uuid, v_svms_id, 'de000000-0000-4000-8000-190000000001'::uuid, 'de000000-0000-4000-8000-210000000001'::uuid, v_cls_g10, v_sub_math, v_student2_id, 66.00, 23.00, false, 'Well-structured steps and neat graphs (Demo).', 'submitted'::public.marks_status, v_super_id),
+      ('de000000-0000-4000-8000-350000000006'::uuid, v_svms_id, 'de000000-0000-4000-8000-190000000001'::uuid, 'de000000-0000-4000-8000-210000000002'::uuid, v_cls_g10, v_sub_sci,  v_student2_id, 63.00, 22.00, false, 'Clear lab observation notes (Demo).', 'submitted'::public.marks_status, v_super_id)
+    ) AS v(
+      id, institution_id, examination_id, exam_schedule_id, class_id, subject_id,
+      student_user_id, theory_marks, practical_marks, is_absent, remarks, status, entered_by
+    )
+    WHERE NOT EXISTS (
+      SELECT 1 FROM public.student_exam_marks existing
+      WHERE existing.id = v.id
+         OR (existing.exam_schedule_id = v.exam_schedule_id AND existing.student_user_id = v.student_user_id)
+    );
+  END IF;
+
+  -- 15.6 Student Fee Accounts, Payments & Receipts (Prefixes 39, 41, 42 — ALL clearly Demo)
+  INSERT INTO public.student_fee_accounts (
+    id, institution_id, student_user_id, fee_structure_id, academic_session_id,
+    class_id, title, category, base_amount_npr, discount_id, discount_amount_npr,
+    scholarship_id, scholarship_amount_npr, net_amount_npr, paid_amount_npr,
+    refunded_amount_npr, currency, due_date, status, notes, created_by
+  )
+  SELECT v.*
+  FROM (VALUES
+    (
+      'de000000-0000-4000-8000-390000000004'::uuid,
+      v_svms_id, v_student2_id, 'de000000-0000-4000-8000-230000000002'::uuid, v_sess_2082, v_cls_g10,
+      '[DEMO — NOT A REAL TRANSACTION] Grade 10 First Term Exam Fee',
+      'examination'::public.fee_category,
+      1200.00, NULL::uuid, 0.00, NULL::uuid, 0.00,
+      1200.00, 1200.00, 0.00, 'NPR', DATE '2025-07-05',
+      'paid'::public.fee_account_status,
+      '[DEMO — NOT A REAL TRANSACTION] Sample settled examination fee account.',
+      v_super_id
+    ),
+    (
+      'de000000-0000-4000-8000-390000000005'::uuid,
+      v_svms_id, v_student2_id, 'de000000-0000-4000-8000-230000000001'::uuid, v_sess_2082, v_cls_g10,
+      '[DEMO — NOT A REAL TRANSACTION] Grade 10 Monthly Tuition — Baisakh',
+      'tuition'::public.fee_category,
+      4500.00, NULL::uuid, 0.00, NULL::uuid, 0.00,
+      4500.00, 2250.00, 0.00, 'NPR', DATE '2025-07-20',
+      'partial'::public.fee_account_status,
+      '[DEMO — NOT A REAL TRANSACTION] Sample partial tuition statement.',
+      v_super_id
+    )
+  ) AS v(
+    id, institution_id, student_user_id, fee_structure_id, academic_session_id,
+    class_id, title, category, base_amount_npr, discount_id, discount_amount_npr,
+    scholarship_id, scholarship_amount_npr, net_amount_npr, paid_amount_npr,
+    refunded_amount_npr, currency, due_date, status, notes, created_by
+  )
+  WHERE NOT EXISTS (SELECT 1 FROM public.student_fee_accounts existing WHERE existing.id = v.id);
+
+  INSERT INTO public.fee_payments (
+    id, institution_id, fee_account_id, installment_id, student_user_id,
+    amount_npr, currency, method, status, idempotency_key,
+    transaction_reference, signature_verified, paid_at,
+    recorded_by, verified_by, verified_at, notes
+  )
+  SELECT v.*
+  FROM (VALUES
+    (
+      'de000000-0000-4000-8000-410000000004'::uuid,
+      v_svms_id, 'de000000-0000-4000-8000-390000000004'::uuid, NULL::uuid, v_student2_id,
+      1200.00, 'NPR', 'cash'::public.payment_method, 'completed'::public.payment_status,
+      'demo-p3-s2-exam-fee-0004', 'DEMO-CASH-2082-004', false,
+      TIMESTAMPTZ '2025-07-03 10:15:00+05:45',
+      v_super_id, v_super_id, TIMESTAMPTZ '2025-07-03 10:15:00+05:45',
+      '[DEMO — NOT A REAL TRANSACTION] Sample counter cash exam fee payment.'
+    ),
+    (
+      'de000000-0000-4000-8000-410000000005'::uuid,
+      v_svms_id, 'de000000-0000-4000-8000-390000000005'::uuid, NULL::uuid, v_student2_id,
+      2250.00, 'NPR', 'cash'::public.payment_method, 'completed'::public.payment_status,
+      'demo-p3-s2-tuition-0005', 'DEMO-CASH-2082-005', false,
+      TIMESTAMPTZ '2025-07-04 12:30:00+05:45',
+      v_super_id, v_super_id, TIMESTAMPTZ '2025-07-04 12:30:00+05:45',
+      '[DEMO — NOT A REAL TRANSACTION] Sample partial tuition counter payment.'
+    )
+  ) AS v(
+    id, institution_id, fee_account_id, installment_id, student_user_id,
+    amount_npr, currency, method, status, idempotency_key,
+    transaction_reference, signature_verified, paid_at,
+    recorded_by, verified_by, verified_at, notes
+  )
+  WHERE NOT EXISTS (
+    SELECT 1 FROM public.fee_payments existing
+    WHERE existing.id = v.id
+       OR (existing.institution_id = v.institution_id AND existing.idempotency_key = v.idempotency_key)
+  );
+
+  INSERT INTO public.payment_receipts (
+    id, institution_id, payment_id, student_user_id, receipt_number,
+    amount_npr, currency, issued_at, issued_by, snapshot
+  )
+  SELECT v.*
+  FROM (VALUES
+    (
+      'de000000-0000-4000-8000-420000000003'::uuid,
+      v_svms_id, 'de000000-0000-4000-8000-410000000004'::uuid, v_student2_id,
+      'DEMO-RCPT-2082-0003', 1200.00, 'NPR',
+      TIMESTAMPTZ '2025-07-03 10:16:00+05:45', v_super_id,
+      jsonb_build_object(
+        'demo', true,
+        'disclaimer', '[DEMO — NOT A REAL TRANSACTION]',
+        'title', 'Grade 10 First Term Exam Fee',
+        'method', 'cash',
+        'reference', 'DEMO-CASH-2082-004'
+      )
+    ),
+    (
+      'de000000-0000-4000-8000-420000000004'::uuid,
+      v_svms_id, 'de000000-0000-4000-8000-410000000005'::uuid, v_student2_id,
+      'DEMO-RCPT-2082-0004', 2250.00, 'NPR',
+      TIMESTAMPTZ '2025-07-04 12:31:00+05:45', v_super_id,
+      jsonb_build_object(
+        'demo', true,
+        'disclaimer', '[DEMO — NOT A REAL TRANSACTION]',
+        'title', 'Grade 10 Monthly Tuition — Baisakh (Partial)',
+        'method', 'cash',
+        'reference', 'DEMO-CASH-2082-005'
+      )
+    )
+  ) AS v(id, institution_id, payment_id, student_user_id, receipt_number, amount_npr, currency, issued_at, issued_by, snapshot)
+  WHERE NOT EXISTS (
+    SELECT 1 FROM public.payment_receipts existing
+    WHERE existing.id = v.id
+       OR existing.payment_id = v.payment_id
+       OR (existing.institution_id = v.institution_id AND existing.receipt_number = v.receipt_number)
+  );
+
+  -- 15.7 Direct Conversation Thread with Superadmin/Admin (Prefixes 43–45)
+  IF v_super_id IS NOT NULL THEN
+    INSERT INTO public.conversations (
+      id, institution_id, subject, conversation_type, created_by, last_message_at, is_archived
+    )
+    SELECT
+      'de000000-0000-4000-8000-430000000003'::uuid,
+      v_svms_id,
+      'Lab Notebook & Science Exhibition Registration (Demo)',
+      'direct_teacher_student'::public.conversation_type,
+      v_student2_id,
+      TIMESTAMPTZ '2025-07-07 15:10:00+05:45',
+      false
+    WHERE NOT EXISTS (
+      SELECT 1 FROM public.conversations existing
+      WHERE existing.id = 'de000000-0000-4000-8000-430000000003'::uuid
+    );
+
+    INSERT INTO public.conversation_participants (id, conversation_id, user_id, last_read_at, joined_at)
+    SELECT v.*
+    FROM (VALUES
+      ('de000000-0000-4000-8000-440000000005'::uuid, 'de000000-0000-4000-8000-430000000003'::uuid, v_super_id,    TIMESTAMPTZ '2025-07-07 15:10:00+05:45', TIMESTAMPTZ '2025-07-07 14:40:00+05:45'),
+      ('de000000-0000-4000-8000-440000000006'::uuid, 'de000000-0000-4000-8000-430000000003'::uuid, v_student2_id, TIMESTAMPTZ '2025-07-07 14:45:00+05:45', TIMESTAMPTZ '2025-07-07 14:40:00+05:45')
+    ) AS v(id, conversation_id, user_id, last_read_at, joined_at)
+    WHERE NOT EXISTS (
+      SELECT 1 FROM public.conversation_participants existing
+      WHERE existing.id = v.id
+         OR (existing.conversation_id = v.conversation_id AND existing.user_id = v.user_id)
+    );
+
+    INSERT INTO public.messages (id, institution_id, conversation_id, sender_user_id, body, created_at)
+    SELECT v.*
+    FROM (VALUES
+      (
+        'de000000-0000-4000-8000-450000000006'::uuid,
+        v_svms_id, 'de000000-0000-4000-8000-430000000003'::uuid, v_student2_id,
+        'Namaste! Where should our Grade 10 team submit our prototype outline for the Science & Robotics Exhibition?',
+        TIMESTAMPTZ '2025-07-07 14:45:00+05:45'
+      ),
+      (
+        'de000000-0000-4000-8000-450000000007'::uuid,
+        v_svms_id, 'de000000-0000-4000-8000-430000000003'::uuid, v_super_id,
+        'Namaste! Please submit your outline to the Science & Technology desk or upload it with your LMS practical notes before Shrawan 15.',
+        TIMESTAMPTZ '2025-07-07 15:10:00+05:45'
+      )
+    ) AS v(id, institution_id, conversation_id, sender_user_id, body, created_at)
+    WHERE NOT EXISTS (SELECT 1 FROM public.messages existing WHERE existing.id = v.id);
+  END IF;
+
+  -- 15.8 Demo Notifications for cavyaaaa@gmail.com (Prefix 46: 06–10)
+  INSERT INTO public.notifications (
+    id, institution_id, recipient_user_id, category, title, body,
+    action_url, dedupe_key, read_at, created_at
+  )
+  SELECT v.*
+  FROM (VALUES
+    (
+      'de000000-0000-4000-8000-460000000006'::uuid,
+      v_svms_id, v_student2_id, 'announcement'::public.notification_category,
+      'Science & Robotics Exhibition Open (Demo)',
+      'Register your working prototype with the Science & Technology department before Shrawan 15.',
+      '/dashboard/communication?tab=notices', 'demo_p3_s2_exhibition', NULL::timestamptz,
+      TIMESTAMPTZ '2025-07-07 09:00:00+05:45'
+    ),
+    (
+      'de000000-0000-4000-8000-460000000007'::uuid,
+      v_svms_id, v_student2_id, 'assignment'::public.notification_category,
+      'Exercise 1 Submission Received (Demo)',
+      'Your Mathematics Exercise 1 submission is queued for instructor review.',
+      '/dashboard/lms', 'demo_p3_s2_submission_ex1', NULL::timestamptz,
+      TIMESTAMPTZ '2025-07-06 18:25:00+05:45'
+    ),
+    (
+      'de000000-0000-4000-8000-460000000008'::uuid,
+      v_svms_id, v_student2_id, 'examination'::public.notification_category,
+      'First Term 2082 Schedule Published (Demo)',
+      'Review your Grade 10 exam dates, Hall A seating, and practical timings.',
+      '/dashboard/exams', 'demo_p3_s2_exam_schedule', NULL::timestamptz,
+      TIMESTAMPTZ '2025-07-05 11:30:00+05:45'
+    ),
+    (
+      'de000000-0000-4000-8000-460000000009'::uuid,
+      v_svms_id, v_student2_id, 'fee'::public.notification_category,
+      '[DEMO] Partial Tuition Payment Recorded',
+      '[DEMO — NOT A REAL TRANSACTION] Receipt DEMO-RCPT-2082-0004 issued for NPR 2,250.',
+      '/dashboard/finance', 'demo_p3_s2_fee_receipt', NULL::timestamptz,
+      TIMESTAMPTZ '2025-07-04 12:35:00+05:45'
+    ),
+    (
+      'de000000-0000-4000-8000-460000000010'::uuid,
+      v_svms_id, v_student2_id, 'system'::public.notification_category,
+      'Welcome to Sagarmatha Valley Model School (Demo)',
+      'Your Grade 10 Section A access is active. Browse additional institutions from Profile > Choose Institution.',
+      '/dashboard/profile#institution-selection', 'demo_p3_s2_welcome',
+      TIMESTAMPTZ '2025-07-02 10:00:00+05:45',
       TIMESTAMPTZ '2025-07-01 09:00:00+05:45'
     )
   ) AS v(id, institution_id, recipient_user_id, category, title, body, action_url, dedupe_key, read_at, created_at)

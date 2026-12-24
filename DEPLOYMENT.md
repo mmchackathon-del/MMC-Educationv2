@@ -44,6 +44,7 @@ Execute `supabase/complete_schema.sql` inside the Supabase SQL Editor for a sing
 13. `supabase/migrations/0013_phase13_admin_comm_repair.sql` — Repairs admin controls, adds `get_institution_messaging_contacts` and `create_conversation_with_message` RPCs, message notification trigger, and realtime replication for conversations.
 14. `supabase/migrations/0014_phase14_superadmin_roles_rls.sql` — Restricts `roles`, `permissions`, and `role_permissions` read policies to `super_admin`.
 15. `supabase/migrations/0015_phase15_backend_rbac_repair.sql` — Restores complete table/function grants (keeping `payment_gateway_configs` revoked), adds LMS discovery/enrollment & public institution RPCs, hardens memberships/profile privilege triggers, and adds `notices` to realtime.
+16. `supabase/migrations/0016_phase16_institution_selection_directory.sql` — Adds `reviewed_by`/`reviewed_at`/`decision_notes` decision history on `admission_applications`, partial unique pending-request index, safe non-PII `list_public_institution_directory()` and `get_public_institution_detail()` RPCs, and atomic `decide_student_institution_request()` approval RPC.
 
 ### Supabase Auth Configuration
 In **Authentication -> URL Configuration**:

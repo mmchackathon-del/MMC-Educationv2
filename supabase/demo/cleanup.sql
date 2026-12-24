@@ -207,7 +207,8 @@ BEGIN
   FROM public.notifications n
   WHERE n.institution_id IN (SELECT id FROM demo_target_institutions)
     AND n.id::text NOT LIKE 'de000000-0000-4000-8000-%'
-    AND COALESCE(n.dedupe_key, '') NOT LIKE 'msg_de000000-0000-4000-8000-%';
+    AND COALESCE(n.dedupe_key, '') NOT LIKE 'msg_de000000-0000-4000-8000-%'
+    AND COALESCE(n.dedupe_key, '') NOT LIKE 'adm_decision_de000000-0000-4000-8000-%';
 
   IF v_non_demo_count > 0 THEN
     RAISE EXCEPTION
@@ -272,6 +273,7 @@ WHERE institution_id IN (SELECT id FROM demo_target_institutions)
   AND (
     id::text LIKE 'de000000-0000-4000-8000-46%'
     OR dedupe_key LIKE 'msg_de000000-0000-4000-8000-%'
+    OR dedupe_key LIKE 'adm_decision_de000000-0000-4000-8000-%'
   );
 
 DELETE FROM public.messages
@@ -611,9 +613,9 @@ UNION ALL SELECT 'messages',
        count(*) FILTER (WHERE id::text LIKE 'de000000-0000-4000-8000-%'),
        count(*) FILTER (WHERE id::text NOT LIKE 'de000000-0000-4000-8000-%')
   FROM public.messages
-UNION ALL SELECT 'notifications (demo + msg-trigger)',
-       count(*) FILTER (WHERE id::text LIKE 'de000000-0000-4000-8000-%' OR dedupe_key LIKE 'msg_de000000-0000-4000-8000-%'),
-       count(*) FILTER (WHERE id::text NOT LIKE 'de000000-0000-4000-8000-%' AND COALESCE(dedupe_key, '') NOT LIKE 'msg_de000000-0000-4000-8000-%')
+UNION ALL SELECT 'notifications (demo + msg/adm-trigger)',
+       count(*) FILTER (WHERE id::text LIKE 'de000000-0000-4000-8000-%' OR dedupe_key LIKE 'msg_de000000-0000-4000-8000-%' OR dedupe_key LIKE 'adm_decision_de000000-0000-4000-8000-%'),
+       count(*) FILTER (WHERE id::text NOT LIKE 'de000000-0000-4000-8000-%' AND COALESCE(dedupe_key, '') NOT LIKE 'msg_de000000-0000-4000-8000-%' AND COALESCE(dedupe_key, '') NOT LIKE 'adm_decision_de000000-0000-4000-8000-%')
   FROM public.notifications
 UNION ALL SELECT 'institution_inquiries',
        count(*) FILTER (WHERE id::text LIKE 'de000000-0000-4000-8000-%'),

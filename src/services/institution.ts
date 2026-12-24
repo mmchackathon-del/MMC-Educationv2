@@ -574,6 +574,70 @@ export interface PublicInstitutionSummary {
 }
 
 /**
+ * Enriched non-sensitive institution directory entry returned by list_public_institution_directory() (migration 0016).
+ */
+export interface PublicInstitutionDirectoryItem extends PublicInstitutionSummary {
+  registration_number: string | null;
+  ward: string | null;
+  address: string | null;
+  email: string | null;
+  phone: string | null;
+  department_count: number;
+  program_count: number;
+  published_course_count: number;
+  active_student_count: number;
+}
+
+/**
+ * Detailed non-PII public institution profile returned by get_public_institution_detail(uuid) (migration 0016).
+ */
+export interface PublicInstitutionDetail {
+  institution: {
+    id: string;
+    name: string;
+    code: string;
+    registration_number: string | null;
+    institution_type: InstitutionType;
+    province: string;
+    district: string;
+    municipality: string | null;
+    ward: string | null;
+    address: string | null;
+    email: string | null;
+    phone: string | null;
+    website: string | null;
+    logo_url: string | null;
+    description: string | null;
+  };
+  departments: Array<{
+    id: string;
+    name: string;
+    code: string;
+    description: string | null;
+  }>;
+  programs: Array<{
+    id: string;
+    name: string;
+    grade_level: string;
+    section: string;
+    education_level: string;
+    capacity: number;
+  }>;
+  published_courses: Array<{
+    id: string;
+    title: string;
+    code: string;
+    description: string | null;
+  }>;
+  counts: {
+    departments: number;
+    programs: number;
+    courses: number;
+    students: number;
+  };
+}
+
+/**
  * Student-scoped view of their own institution verification / admission application.
  */
 export interface OwnAdmissionRequest {
@@ -585,6 +649,8 @@ export interface OwnAdmissionRequest {
   previous_school: string | null;
   status: 'submitted' | 'under_review' | 'accepted' | 'rejected' | 'enrolled';
   notes: string | null;
+  reviewed_at?: string | null;
+  decision_notes?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -602,24 +668,109 @@ export async function fetchPublicActiveInstitutions(): Promise<PublicInstitution
 }
 
 /**
+ * Browses enriched active institutions via migration 0016 RPC, falling back strictly to the real
+ * migration 0015 directory RPC if 0016 has not been applied yet (no mock data).
+ */
+export async function fetchPublicInstitutionDirectory(): Promise<PublicInstitutionDirectoryItem[]> {
+  if (!supabase) return [];
+  const { data, error } = await supabase.rpc('list_public_institution_directory');
+  if (!error) {
+    return ((data ?? []) as Array<Record<string, unknown>>).map((row) => ({
+      id: String(row.id),
+      name: String(row.name ?? ''),
+      code: String(row.code ?? ''),
+      registration_number: (row.registration_number as string | null) ?? null,
+      institution_type: row.institution_type as InstitutionType,
+      province: String(row.province ?? ''),
+      district: String(row.district ?? ''),
+      municipality: (row.municipality as string | null) ?? null,
+      ward: (row.ward as string | null) ?? null,
+      address: (row.address as string | null) ?? null,
+      email: (row.email as string | null) ?? null,
+      phone: (row.phone as string | null) ?? null,
+      website: (row.website as string | null) ?? null,
+      logo_url: (row.logo_url as string | null) ?? null,
+      description: (row.description as string | null) ?? null,
+      department_count: Number(row.department_count ?? 0),
+      program_count: Number(row.program_count ?? 0),
+      published_course_count: Number(row.published_course_count ?? 0),
+      active_student_count: Number(row.active_student_count ?? 0),
+    }));
+  }
+  const code = String((error as { code?: string }).code ?? '').toUpperCase();
+  if (code === 'PGRST202' || code === '42883') {
+    const basic = await fetchPublicActiveInstitutions();
+    return basic.map((item) => ({
+      ...item,
+      registration_number: null,
+      ward: null,
+      address: null,
+      email: null,
+      phone: null,
+      department_count: 0,
+      program_count: 0,
+      published_course_count: 0,
+      active_student_count: 0,
+    }));
+  }
+  throw toSupabaseActionError(error, 'Failed to load institutions directory.');
+}
+
+/**
+ * Fetches detailed non-PII profile information (departments, active classes, published courses)
+ * for a single active institution via migration 0016 RPC.
+ */
+export async function fetchPublicInstitutionDetail(
+  institutionId: string
+): Promise<PublicInstitutionDetail | null> {
+  if (!supabase || !institutionId) return null;
+  const { data, error } = await supabase.rpc('get_public_institution_detail', {
+    p_institution_id: institutionId,
+  });
+  if (error) {
+    const code = String((error as { code?: string }).code ?? '').toUpperCase();
+    if (code === 'PGRST202' || code === '42883') {
+      return null;
+    }
+    throw toSupabaseActionError(error, 'Failed to load institution details.');
+  }
+  return (data as PublicInstitutionDetail | null) ?? null;
+}
+
+/**
  * Fetches the signed-in student's own submitted institution verification / admission requests.
  */
 export async function fetchMyAdmissionApplications(
   studentUserId: string
 ): Promise<OwnAdmissionRequest[]> {
   if (!supabase) return [];
-  const { data, error } = await supabase
+  const fullSelect =
+    'id, institution_id, applicant_name, guardian_name, guardian_phone, previous_school, status, notes, reviewed_at, decision_notes, created_at, updated_at';
+  const res = await supabase
     .from('admission_applications')
-    .select(
-      'id, institution_id, applicant_name, guardian_name, guardian_phone, previous_school, status, notes, created_at, updated_at'
-    )
+    .select(fullSelect)
     .eq('student_user_id', studentUserId)
     .order('created_at', { ascending: false })
     .limit(20);
-  if (error) {
-    throw toSupabaseActionError(error, 'Failed to load verification requests.');
+  if (!res.error) {
+    return (res.data ?? []) as OwnAdmissionRequest[];
   }
-  return (data ?? []) as OwnAdmissionRequest[];
+  const code = String((res.error as { code?: string }).code ?? '').toUpperCase();
+  if (code === '42703' || code === 'PGRST204') {
+    const legacy = await supabase
+      .from('admission_applications')
+      .select(
+        'id, institution_id, applicant_name, guardian_name, guardian_phone, previous_school, status, notes, created_at, updated_at'
+      )
+      .eq('student_user_id', studentUserId)
+      .order('created_at', { ascending: false })
+      .limit(20);
+    if (legacy.error) {
+      throw toSupabaseActionError(legacy.error, 'Failed to load verification requests.');
+    }
+    return (legacy.data ?? []) as OwnAdmissionRequest[];
+  }
+  throw toSupabaseActionError(res.error, 'Failed to load verification requests.');
 }
 
 /**
@@ -655,5 +806,38 @@ export async function submitOwnInstitutionVerification(input: {
     throw toSupabaseActionError(error, 'Failed to submit verification request.');
   }
   return data as OwnAdmissionRequest;
+}
+
+/**
+ * Atomically reviews/decides a student institution verification or admission application via
+ * migration 0016 RPC, activating the student's institution membership when approved or enrolled.
+ */
+export async function decideStudentInstitutionRequest(params: {
+  applicationId: string;
+  decision: 'under_review' | 'accepted' | 'rejected' | 'enrolled';
+  decisionNotes?: string | null;
+}): Promise<{
+  application_id: string;
+  institution_id: string;
+  previous_status: string;
+  status: string;
+  membership_activated: boolean;
+}> {
+  if (!supabase) throw new Error('not_configured');
+  const { data, error } = await supabase.rpc('decide_student_institution_request', {
+    p_application_id: params.applicationId,
+    p_decision: params.decision,
+    p_notes: params.decisionNotes?.trim() || null,
+  });
+  if (error || !data) {
+    throw toSupabaseActionError(error, 'Failed to record admission decision.');
+  }
+  return data as {
+    application_id: string;
+    institution_id: string;
+    previous_status: string;
+    status: string;
+    membership_activated: boolean;
+  };
 }
 

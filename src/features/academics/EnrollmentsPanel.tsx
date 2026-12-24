@@ -18,10 +18,10 @@ import {
   fetchStudentEnrollmentsPage,
   promoteStudentEnrollment,
   transferStudentSection,
-  updateAdmissionStatus,
   withdrawStudentEnrollment,
   type AcademicClassDetailRecord,
 } from '../../services/academics';
+import { decideStudentInstitutionRequest } from '../../services/institution';
 import type {
   AcademicSessionRecord,
   AdmissionApplicationRecord,
@@ -125,11 +125,14 @@ export function EnrollmentsPanel({
   const [transferTarget, setTransferTarget] = useState<StudentEnrollmentRecord | null>(null);
   const [transferSectionId, setTransferSectionId] = useState('');
 
-  // Component state for submitting, pending admission decision, feedback.
+  // Component state for submitting, pending admission decision, filter, decision notes, feedback.
   const [submitting, setSubmitting] = useState(false);
+  const [admissionFilter, setAdmissionFilter] = useState<'all' | 'student_requests' | 'pending' | 'decided'>('all');
+  const [decisionNotes, setDecisionNotes] = useState('');
   const [pendingAdmissionConfirm, setPendingAdmissionConfirm] = useState<{
     id: string;
     applicantName: string;
+    isLinkedStudent: boolean;
     currentStatus: AdmissionStatus;
     nextStatus: AdmissionStatus;
   } | null>(null);
@@ -228,15 +231,27 @@ export function EnrollmentsPanel({
   const commitAdmissionStatusChange = async (
     id: string,
     nextStatus: AdmissionStatus,
-    currentStatus: AdmissionStatus
+    notesText?: string
   ) => {
-    if (!isConfigured || !canManage) return;
+    if (!isConfigured || !canManage || nextStatus === 'submitted') return;
     setSubmitting(true);
     setFeedback(null);
     try {
-      await updateAdmissionStatus(id, nextStatus, currentStatus);
-      setFeedback({ tone: 'success', message: academicsT.enrollments.statusUpdated });
-      await loadData();
+      const result = await decideStudentInstitutionRequest({
+        applicationId: id,
+        decision: nextStatus,
+        decisionNotes: notesText || null,
+      });
+      setDecisionNotes('');
+      setFeedback({
+        tone: 'success',
+        message: result.membership_activated
+          ? language === 'ne'
+            ? 'निर्णय सुरक्षित भयो र विद्यार्थीको संस्था सदस्यता सक्रिय गरियो।'
+            : 'Decision recorded and the student’s institution membership is now active.'
+          : academicsT.enrollments.statusUpdated,
+      });
+      await Promise.all([loadData(), onRefreshSummary()]);
     } catch (err) {
       setFeedback({ tone: 'error', message: sanitizeSupabaseActionError(err, language) });
       await loadData();
@@ -258,16 +273,18 @@ export function EnrollmentsPanel({
       setFeedback({ tone: 'error', message: academicsT.enrollments.invalidTransition });
       return;
     }
-    if (nextStatus === 'accepted' || nextStatus === 'rejected') {
+    if (nextStatus === 'accepted' || nextStatus === 'rejected' || nextStatus === 'enrolled') {
+      setDecisionNotes('');
       setPendingAdmissionConfirm({
         id: adm.id,
         applicantName: adm.applicant_name,
+        isLinkedStudent: Boolean(adm.student_user_id),
         currentStatus: adm.status,
         nextStatus,
       });
       return;
     }
-    void commitAdmissionStatusChange(adm.id, nextStatus, adm.status);
+    void commitAdmissionStatusChange(adm.id, nextStatus);
   };
 
   // Handles enroll student event asynchronously.
@@ -635,17 +652,69 @@ export function EnrollmentsPanel({
 
       {canManage ? (
         <SurfaceCard className="space-y-4">
-          <h3 className="text-base font-bold text-[var(--color-text)]">
-            {academicsT.enrollments.admissionsHeading}
-          </h3>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h3 className="text-base font-bold text-[var(--color-text)]">
+              {academicsT.enrollments.admissionsHeading}
+            </h3>
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter applications">
+              {(
+                [
+                  ['all', language === 'ne' ? 'सबै' : 'All'],
+                  ['student_requests', language === 'ne' ? 'विद्यार्थी अनुरोध' : 'Student Requests'],
+                  ['pending', language === 'ne' ? 'समीक्षाधीन' : 'Pending Review'],
+                  ['decided', language === 'ne' ? 'निर्णय इतिहास' : 'Decision History'],
+                ] as const
+              ).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setAdmissionFilter(key)}
+                  className={[
+                    'min-h-[36px] rounded-[var(--radius-sm)] border px-3 text-xs font-semibold transition-colors cursor-pointer',
+                    admissionFilter === key
+                      ? 'border-[var(--color-primary)] bg-[var(--color-primary)] text-[var(--color-primary-contrast)]'
+                      : 'border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-muted)]',
+                  ].join(' ')}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
           {pendingAdmissionConfirm ? (
             <AlertBanner tone="warning">
-              <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="space-y-3">
                 <p>
                   <strong>{pendingAdmissionConfirm.applicantName}:</strong>{' '}
                   {academicsT.enrollments.confirmDecisionPrompt} (
                   {academicsT.admissionStatuses[pendingAdmissionConfirm.nextStatus]})
+                  {pendingAdmissionConfirm.isLinkedStudent &&
+                  (pendingAdmissionConfirm.nextStatus === 'accepted' ||
+                    pendingAdmissionConfirm.nextStatus === 'enrolled')
+                    ? language === 'ne'
+                      ? ' — स्वीकृतिपछि विद्यार्थीको संस्था सदस्यता स्वतः सक्रिय हुनेछ।'
+                      : ' — Approving automatically activates this student’s institution membership and notifies them.'
+                    : ''}
                 </p>
+                <TextInput
+                  id="p4-adm-decision-note"
+                  label={
+                    pendingAdmissionConfirm.nextStatus === 'rejected'
+                      ? language === 'ne'
+                        ? 'अस्वीकृतिको कारण / टिप्पणी'
+                        : 'Decision note / reason for decline'
+                      : language === 'ne'
+                        ? 'निर्णय टिप्पणी (ऐच्छिक)'
+                        : 'Decision note (optional)'
+                  }
+                  placeholder={
+                    language === 'ne'
+                      ? 'विद्यार्थीलाई देखिने संक्षिप्त टिप्पणी...'
+                      : 'Optional note visible to the student...'
+                  }
+                  value={decisionNotes}
+                  onChange={(e) => setDecisionNotes(e.target.value)}
+                />
                 <div className="flex flex-wrap gap-2">
                   <Button
                     type="button"
@@ -653,12 +722,9 @@ export function EnrollmentsPanel({
                     disabled={submitting}
                     onClick={() => {
                       const target = pendingAdmissionConfirm;
+                      const note = decisionNotes;
                       setPendingAdmissionConfirm(null);
-                      void commitAdmissionStatusChange(
-                        target.id,
-                        target.nextStatus,
-                        target.currentStatus
-                      );
+                      void commitAdmissionStatusChange(target.id, target.nextStatus, note);
                     }}
                   >
                     {academicsT.enrollments.confirmDecisionButton}
@@ -667,7 +733,10 @@ export function EnrollmentsPanel({
                     type="button"
                     size="sm"
                     variant="outline"
-                    onClick={() => setPendingAdmissionConfirm(null)}
+                    onClick={() => {
+                      setPendingAdmissionConfirm(null);
+                      setDecisionNotes('');
+                    }}
                   >
                     {academicsT.common.cancel}
                   </Button>
@@ -675,65 +744,104 @@ export function EnrollmentsPanel({
               </div>
             </AlertBanner>
           ) : null}
-          {admissions.length === 0 ? (
-            <p className="py-4 text-sm text-[var(--color-text-muted)]">
-              {academicsT.enrollments.noAdmissions}
-            </p>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse text-sm">
-                <thead>
-                  <tr className="border-b border-[var(--color-border)] text-xs font-semibold text-[var(--color-text-secondary)]">
-                    <th className="py-2 pr-4">{academicsT.enrollments.applicantName}</th>
-                    <th className="py-2 pr-4">{academicsT.enrollments.guardianName}</th>
-                    <th className="py-2 pr-4">{academicsT.enrollments.targetClass}</th>
-                    <th className="py-2">{academicsT.common.status}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[var(--color-border)]">
-                  {admissions.map((adm) => {
-                    const isFinalized = adm.status === 'rejected' || adm.status === 'enrolled';
-                    return (
-                      <tr key={adm.id}>
-                        <td className="py-2.5 pr-4 font-medium text-[var(--color-text)]">
-                          {adm.applicant_name}
-                        </td>
-                        <td className="py-2.5 pr-4 text-[var(--color-text-secondary)]">
-                          {adm.guardian_name} · {adm.guardian_phone}
-                        </td>
-                        <td className="py-2.5 pr-4 text-[var(--color-text-secondary)]">
-                          {adm.target_class_id ? classById.get(adm.target_class_id) ?? '—' : '—'}
-                        </td>
-                        <td className="py-2.5">
-                          <select
-                            aria-label={`${academicsT.common.status}: ${adm.applicant_name}`}
-                            value={adm.status}
-                            disabled={submitting || isFinalized}
-                            onChange={(e) =>
-                              handleAdmissionStatusChange(adm, e.target.value as AdmissionStatus)
-                            }
-                            className="min-h-[44px] rounded-[var(--radius-sm)] border border-[var(--color-border-strong)] bg-[var(--color-surface)] px-2.5 text-xs text-[var(--color-text)] cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
-                          >
-                            {ADMISSION_STATUSES.map((st) => (
-                              <option
-                                key={st}
-                                value={st}
-                                disabled={
-                                  st !== adm.status && !canTransitionAdmissionStatus(adm.status, st)
-                                }
-                              >
-                                {academicsT.admissionStatuses[st]}
-                              </option>
-                            ))}
-                          </select>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
+          {(() => {
+            const visibleAdmissions = admissions.filter((adm) => {
+              if (admissionFilter === 'student_requests') return Boolean(adm.student_user_id);
+              if (admissionFilter === 'pending') {
+                return adm.status === 'submitted' || adm.status === 'under_review';
+              }
+              if (admissionFilter === 'decided') {
+                return (
+                  adm.status === 'accepted' ||
+                  adm.status === 'rejected' ||
+                  adm.status === 'enrolled'
+                );
+              }
+              return true;
+            });
+            if (visibleAdmissions.length === 0) {
+              return (
+                <p className="py-4 text-sm text-[var(--color-text-muted)]">
+                  {academicsT.enrollments.noAdmissions}
+                </p>
+              );
+            }
+            return (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-sm">
+                  <thead>
+                    <tr className="border-b border-[var(--color-border)] text-xs font-semibold text-[var(--color-text-secondary)]">
+                      <th className="py-2 pr-4">{academicsT.enrollments.applicantName}</th>
+                      <th className="py-2 pr-4">{academicsT.enrollments.guardianName}</th>
+                      <th className="py-2 pr-4">{academicsT.enrollments.targetClass}</th>
+                      <th className="py-2 pr-4">{language === 'ne' ? 'निर्णय / विवरण' : 'Decision History'}</th>
+                      <th className="py-2">{academicsT.common.status}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--color-border)]">
+                    {visibleAdmissions.map((adm) => {
+                      const isFinalized = adm.status === 'rejected' || adm.status === 'enrolled';
+                      return (
+                        <tr key={adm.id}>
+                          <td className="py-2.5 pr-4 align-top">
+                            <p className="font-medium text-[var(--color-text)]">{adm.applicant_name}</p>
+                            {adm.student_user_id ? (
+                              <span className="mt-0.5 inline-block rounded-[var(--radius-sm)] border border-[var(--color-info-border)] bg-[var(--color-info-bg)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--color-info)]">
+                                {language === 'ne' ? 'विद्यार्थी अनुरोध' : 'Student Verification'}
+                              </span>
+                            ) : null}
+                          </td>
+                          <td className="py-2.5 pr-4 align-top text-[var(--color-text-secondary)]">
+                            {adm.guardian_name} · {adm.guardian_phone}
+                          </td>
+                          <td className="py-2.5 pr-4 align-top text-[var(--color-text-secondary)]">
+                            {adm.target_class_id ? classById.get(adm.target_class_id) ?? '—' : '—'}
+                          </td>
+                          <td className="py-2.5 pr-4 align-top text-xs text-[var(--color-text-secondary)] max-w-xs">
+                            {adm.reviewed_at ? (
+                              <p className="text-[var(--color-text-muted)]">
+                                {new Date(adm.reviewed_at).toLocaleDateString()}
+                              </p>
+                            ) : null}
+                            {adm.decision_notes ? (
+                              <p className="text-[var(--color-text)]">{adm.decision_notes}</p>
+                            ) : adm.notes ? (
+                              <p className="text-[var(--color-text-muted)] line-clamp-2">{adm.notes}</p>
+                            ) : (
+                              <span>—</span>
+                            )}
+                          </td>
+                          <td className="py-2.5 align-top">
+                            <select
+                              aria-label={`${academicsT.common.status}: ${adm.applicant_name}`}
+                              value={adm.status}
+                              disabled={submitting || isFinalized}
+                              onChange={(e) =>
+                                handleAdmissionStatusChange(adm, e.target.value as AdmissionStatus)
+                              }
+                              className="min-h-[44px] rounded-[var(--radius-sm)] border border-[var(--color-border-strong)] bg-[var(--color-surface)] px-2.5 text-xs text-[var(--color-text)] cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                            >
+                              {ADMISSION_STATUSES.map((st) => (
+                                <option
+                                  key={st}
+                                  value={st}
+                                  disabled={
+                                    st !== adm.status && !canTransitionAdmissionStatus(adm.status, st)
+                                  }
+                                >
+                                  {academicsT.admissionStatuses[st]}
+                                </option>
+                              ))}
+                            </select>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            );
+          })()}
         </SurfaceCard>
       ) : null}
 

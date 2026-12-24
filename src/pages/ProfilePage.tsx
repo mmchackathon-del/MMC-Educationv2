@@ -13,6 +13,7 @@ import {
 import { StudentInstitutionVerificationCard } from '../features/institutions/StudentInstitutionVerificationCard';
 import { useAuth } from '../hooks/useAuth';
 import { useLanguage } from '../hooks/useLanguage';
+import { useRouter } from '../hooks/useRouter';
 import { getAuthTranslations } from '../locales/auth';
 import { updateOwnProfile } from '../services/profile';
 import type { ProfileUpdatePayload } from '../types';
@@ -44,7 +45,17 @@ export function ProfilePage() {
     signOut,
     configured,
   } = useAuth();
+  const { hash } = useRouter();
   const authT = getAuthTranslations(language);
+
+  useEffect(() => {
+    if (hash === 'institution-selection' && profile && typeof document !== 'undefined') {
+      const target = document.getElementById('institution-selection');
+      if (target) {
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }
+  }, [hash, profile]);
 
   const savedFormValues = useMemo(
     () => profileToFormPayload(profile, identity),

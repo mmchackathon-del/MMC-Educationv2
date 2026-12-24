@@ -110,6 +110,7 @@ export function InstitutionAdminDashboard() {
         items={[
           { label: workspaceT.dashboards.actions.manageInstitutions, to: detailLink },
           { label: language === 'ne' ? 'शैक्षिक व्यवस्थापन' : 'Academics', to: '/dashboard/academics' },
+          { label: language === 'ne' ? 'विद्यार्थी प्रमाणीकरण अनुरोध' : 'Student Requests', to: '/dashboard/academics?tab=enrollments' },
           { label: language === 'ne' ? 'परीक्षा र नतिजा' : 'Exams & Results', to: '/dashboard/exams' },
           { label: language === 'ne' ? 'आर्थिक तथा शुल्क' : 'Finance & Fees', to: '/dashboard/finance' },
           { label: language === 'ne' ? 'सञ्चार र सूचना' : 'Communication', to: '/dashboard/communication' },

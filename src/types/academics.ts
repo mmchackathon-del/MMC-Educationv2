@@ -96,6 +96,9 @@ export interface AdmissionApplicationRecord {
   status: AdmissionStatus;
   student_user_id: string | null;
   notes: string | null;
+  reviewed_by?: string | null;
+  reviewed_at?: string | null;
+  decision_notes?: string | null;
   created_at: string;
 }
 

@@ -1,7 +1,16 @@
 // Module imports and dependencies.
 import { useEffect, useState } from 'react';
-import { BookOpen, Calendar, ClipboardList, GraduationCap } from 'lucide-react';
-import { AlertBanner, SurfaceCard } from '../../components';
+import {
+  ArrowRight,
+  BookOpen,
+  Building2,
+  Calendar,
+  ClipboardList,
+  Clock,
+  GraduationCap,
+  ShieldCheck,
+} from 'lucide-react';
+import { AlertBanner, AppLink, SurfaceCard } from '../../components';
 import { MetricStatCard } from '../../components/dashboard';
 import { useActiveInstitution } from '../../hooks/useActiveInstitution';
 import { useAuth } from '../../hooks/useAuth';
@@ -12,16 +21,22 @@ import {
   fetchDashboardRoleHighlights,
   type DashboardRoleHighlights,
 } from '../../services/dashboard';
+import {
+  fetchMyAdmissionApplications,
+  type OwnAdmissionRequest,
+} from '../../services/institution';
 import { QuickActionLinks } from './QuickActionLinks';
 
 /**
- * Student dashboard summarizing enrolled class, subjects, live attendance, exams, results, and notices.
+ * Student dashboard summarizing selected institution, verification status, enrolled class,
+ * subjects, live attendance, exams, results, and notices.
  */
 export function StudentDashboard() {
   // Shared hooks for language, auth, active institution.
   const { language } = useLanguage();
+  const isNe = language === 'ne';
   const { configured, memberships, status, profile } = useAuth();
-  const { activeInstitutionId } = useActiveInstitution();
+  const { activeInstitutionId, activeInstitution } = useActiveInstitution();
   const authT = getAuthTranslations(language);
   const workspaceT = getWorkspaceTranslations(language);
 
@@ -33,24 +48,28 @@ export function StudentDashboard() {
   const isLive = configured && status === 'authenticated' && Boolean(profile);
 
   const [highlights, setHighlights] = useState<DashboardRoleHighlights | null>(null);
+  const [myRequests, setMyRequests] = useState<OwnAdmissionRequest[]>([]);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     if (!isLive || !profile) {
       setHighlights(null);
+      setMyRequests([]);
       return;
     }
     let active = true;
     setLoading(true);
-    fetchDashboardRoleHighlights({
-      institutionId: activeInstitutionId,
-      studentUserIds: [profile.id],
-    })
-      .then((res) => {
-        if (active) setHighlights(res);
-      })
-      .catch(() => {
-        if (active) setHighlights(null);
+    Promise.all([
+      fetchDashboardRoleHighlights({
+        institutionId: activeInstitutionId,
+        studentUserIds: [profile.id],
+      }).catch(() => null),
+      fetchMyAdmissionApplications(profile.id).catch(() => []),
+    ])
+      .then(([res, reqs]) => {
+        if (!active) return;
+        setHighlights(res);
+        setMyRequests(reqs);
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -59,6 +78,11 @@ export function StudentDashboard() {
       active = false;
     };
   }, [isLive, profile, activeInstitutionId]);
+
+  const pendingRequests = myRequests.filter(
+    (r) => r.status === 'submitted' || r.status === 'under_review'
+  );
+  const rejectedRequests = myRequests.filter((r) => r.status === 'rejected');
 
   const attendanceValue =
     highlights?.attendanceRatePercent !== null && highlights?.attendanceRatePercent !== undefined
@@ -77,6 +101,112 @@ export function StudentDashboard() {
         <AlertBanner tone="info">{authT.profile.membershipInvitedNotice}</AlertBanner>
       ) : null}
 
+      {/* Mandatory prominent Choose / Active Institution entry */}
+      {isLive ? (
+        activeInstitution ? (
+          <SurfaceCard className="flex flex-col gap-4 border-[var(--color-border-strong)] sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-3">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[var(--radius-md)] border border-[var(--color-success-border)] bg-[var(--color-success-bg)] text-[var(--color-success)]">
+                <Building2 className="h-5 w-5" aria-hidden="true" />
+              </div>
+              <div className="min-w-0 space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-base font-bold text-[var(--color-text)] truncate">
+                    {activeInstitution.name}
+                  </h2>
+                  <span className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-[var(--color-success-border)] bg-[var(--color-success-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--color-success)]">
+                    <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                    {isNe ? 'प्रमाणित संस्था' : 'Verified Institution'}
+                  </span>
+                </div>
+                <p className="text-xs text-[var(--color-text-secondary)]">
+                  <span className="font-mono">{activeInstitution.code}</span> · {activeInstitution.district},{' '}
+                  {activeInstitution.province}
+                  {enrolledClasses.length > 0 ? ` · ${enrolledClasses.join(', ')}` : ''}
+                </p>
+              </div>
+            </div>
+            <AppLink
+              to="/dashboard/profile#institution-selection"
+              className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--color-surface)] px-4 text-sm font-semibold text-[var(--color-text)] hover:bg-[var(--color-surface-muted)] transition-colors whitespace-nowrap"
+            >
+              <span>{isNe ? 'संस्था छान्नुहोस् / परिवर्तन' : 'Choose / Browse Institutions'}</span>
+              <ArrowRight className="h-4 w-4 text-[var(--color-text-muted)]" aria-hidden="true" />
+            </AppLink>
+          </SurfaceCard>
+        ) : (
+          <SurfaceCard className="space-y-4 border-[var(--color-info-border)] bg-[var(--color-info-bg)]">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-start gap-3">
+                <Building2 className="mt-0.5 h-6 w-6 shrink-0 text-[var(--color-info)]" aria-hidden="true" />
+                <div className="space-y-1">
+                  <h2 className="text-base font-bold text-[var(--color-text)]">
+                    {isNe ? 'आफ्नो संस्था चयन गर्नुहोस्' : 'Select Your Institution to Get Started'}
+                  </h2>
+                  <p className="text-sm text-[var(--color-text-secondary)]">
+                    {isNe
+                      ? 'सक्रिय विद्यालय वा कलेज छान्नुहोस् र प्रमाणीकरण अनुरोध पेश गर्नुहोस्। स्वीकृति पछि कक्षा, सिकाइ सामग्री (LMS), परीक्षा र शुल्क सुविधा खुल्नेछ।'
+                      : 'Browse active schools and campuses, inspect departments and programs, and submit a verification request to unlock classes, LMS courses, exams, and fees.'}
+                  </p>
+                </div>
+              </div>
+              <AppLink
+                to="/dashboard/profile#institution-selection"
+                className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-[var(--radius-md)] bg-[var(--color-primary)] px-5 text-sm font-semibold text-[var(--color-primary-contrast)] hover:opacity-95 transition-opacity whitespace-nowrap"
+              >
+                <span>{isNe ? 'संस्था छान्नुहोस्' : 'Choose Institution'}</span>
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </AppLink>
+            </div>
+          </SurfaceCard>
+        )
+      ) : null}
+
+      {isLive && pendingRequests.length > 0 ? (
+        <AlertBanner
+          tone="info"
+          title={
+            isNe
+              ? `${pendingRequests.length} संस्था प्रमाणीकरण अनुरोध समीक्षाधीन छ`
+              : `${pendingRequests.length} Institution Verification Request${pendingRequests.length > 1 ? 's' : ''} Pending Review`
+          }
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span>
+              {isNe
+                ? 'प्रशासनले तपाईंको विवरण जाँच गरेपछि स्वीकृति वा निर्देशन सहित सूचना प्राप्त हुनेछ।'
+                : 'An institution administrator is reviewing your details. You will be notified as soon as a decision is recorded.'}
+            </span>
+            <AppLink
+              to="/dashboard/profile#institution-selection"
+              className="text-sm font-semibold text-[var(--color-primary)] hover:underline whitespace-nowrap"
+            >
+              {isNe ? 'स्थिति हेर्नुहोस् →' : 'Track status →'}
+            </AppLink>
+          </div>
+        </AlertBanner>
+      ) : isLive && !activeInstitution && rejectedRequests.length > 0 ? (
+        <AlertBanner
+          tone="warning"
+          title={isNe ? 'पछिल्लो प्रमाणीकरण अनुरोध अस्वीकृत भएको छ' : 'Previous Verification Request Declined'}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span>
+              {isNe
+                ? 'प्रशासनको टिप्पणी हेरेर पुनः अनुरोध पेश गर्नुहोस् वा अर्को सक्रिय संस्था चयन गर्नुहोस्।'
+                : 'Review the administrator feedback note and either resubmit or select another active institution.'}
+            </span>
+            <AppLink
+              to="/dashboard/profile#institution-selection"
+              className="inline-flex items-center gap-1 text-sm font-semibold text-[var(--color-primary)] hover:underline whitespace-nowrap"
+            >
+              <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+              {isNe ? 'विवरण हेर्नुहोस् →' : 'Review details →'}
+            </AppLink>
+          </div>
+        </AlertBanner>
+      ) : null}
+
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <MetricStatCard
           label={workspaceT.dashboards.metrics.enrolledClasses}
@@ -93,7 +223,7 @@ export function StudentDashboard() {
           value={attendanceValue}
           hint={
             highlights && highlights.attendanceTotal > 0
-              ? `${highlights.attendanceTotal} ${language === 'ne' ? 'अभिलेख' : 'records'}`
+              ? `${highlights.attendanceTotal} ${isNe ? 'अभिलेख' : 'records'}`
               : workspaceT.common.liveRecordsLabel
           }
           icon={Calendar}
@@ -101,7 +231,7 @@ export function StudentDashboard() {
         <MetricStatCard
           label={workspaceT.dashboards.metrics.upcomingExams}
           value={isLive && highlights ? String(highlights.upcomingExams.length) : '—'}
-          hint={loading ? (language === 'ne' ? 'लोड हुँदैछ...' : 'Loading...') : workspaceT.common.liveRecordsLabel}
+          hint={loading ? (isNe ? 'लोड हुँदैछ...' : 'Loading...') : workspaceT.common.liveRecordsLabel}
           icon={ClipboardList}
         />
       </div>
@@ -109,11 +239,15 @@ export function StudentDashboard() {
       <QuickActionLinks
         title={workspaceT.dashboards.quickActionsTitle}
         items={[
-          { label: language === 'ne' ? 'परीक्षा र नतिजा' : 'Exams & Results', to: '/dashboard/exams' },
-          { label: language === 'ne' ? 'आर्थिक तथा शुल्क' : 'Finance & Fees', to: '/dashboard/finance' },
-          { label: language === 'ne' ? 'सञ्चार र सूचना' : 'Communication', to: '/dashboard/communication' },
-          { label: language === 'ne' ? 'सिकाइ प्रणाली' : 'Learning (LMS)', to: '/dashboard/lms' },
-          { label: language === 'ne' ? 'शैक्षिक व्यवस्थापन' : 'Academics', to: '/dashboard/academics' },
+          {
+            label: isNe ? 'संस्था छान्नुहोस्' : 'Choose Institution',
+            to: '/dashboard/profile#institution-selection',
+          },
+          { label: isNe ? 'परीक्षा र नतिजा' : 'Exams & Results', to: '/dashboard/exams' },
+          { label: isNe ? 'आर्थिक तथा शुल्क' : 'Finance & Fees', to: '/dashboard/finance' },
+          { label: isNe ? 'सञ्चार र सूचना' : 'Communication', to: '/dashboard/communication' },
+          { label: isNe ? 'सिकाइ प्रणाली' : 'Learning (LMS)', to: '/dashboard/lms' },
+          { label: isNe ? 'शैक्षिक व्यवस्थापन' : 'Academics', to: '/dashboard/academics' },
           { label: workspaceT.dashboards.actions.openProfile, to: '/dashboard/profile' },
           { label: workspaceT.dashboards.actions.openSettings, to: '/dashboard/settings' },
         ]}

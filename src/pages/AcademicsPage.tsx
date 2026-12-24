@@ -20,6 +20,7 @@ import { APP_ENV } from '../config/env';
 import { useActiveInstitution } from '../hooks/useActiveInstitution';
 import { useAuth } from '../hooks/useAuth';
 import { useLanguage } from '../hooks/useLanguage';
+import { useRouter } from '../hooks/useRouter';
 import { getAcademicsTranslations } from '../locales/academics';
 import { getAuthTranslations } from '../locales/auth';
 import {
@@ -95,6 +96,7 @@ export default function AcademicsPage() {
   const { status, profileStatus, profileSyncReason, profileError, profile, user, refreshProfile, signOut } =
     useAuth();
   const { activeInstitutionId, activeInstitution } = useActiveInstitution();
+  const { search: routerSearch } = useRouter();
 
   const isConfigured = status !== 'unconfigured';
   const role: AppRole = profile?.primary_role ?? 'student';
@@ -119,15 +121,26 @@ export default function AcademicsPage() {
   }, [isAdminPreview, role]);
 
   // Component state for active tab, converter date.
-  const [activeTab, setActiveTab] = useState<AcademicsTab>(() => visibleTabs[0] ?? 'classes');
+  const [activeTab, setActiveTab] = useState<AcademicsTab>(() => {
+    if (typeof window !== 'undefined') {
+      const requested = new URLSearchParams(window.location.search).get('tab') as AcademicsTab | null;
+      if (requested && visibleTabs.includes(requested)) {
+        return requested;
+      }
+    }
+    return visibleTabs[0] ?? 'classes';
+  });
   const [converterDate, setConverterDate] = useState(getTodayIsoDate());
 
-  // Load asynchronous data when dependencies change.
+  // Synchronize requested ?tab= query parameter when navigating from dashboards.
   useEffect(() => {
-    if (!visibleTabs.includes(activeTab)) {
+    const requested = new URLSearchParams(routerSearch).get('tab') as AcademicsTab | null;
+    if (requested && visibleTabs.includes(requested) && requested !== activeTab) {
+      setActiveTab(requested);
+    } else if (!visibleTabs.includes(activeTab)) {
       setActiveTab(visibleTabs[0] ?? 'attendance');
     }
-  }, [visibleTabs, activeTab]);
+  }, [routerSearch, visibleTabs, activeTab]);
 
   // Component state for sessions, classes, sections, subjects, class subjects, and 6 more.
   const [sessions, setSessions] = useState<AcademicSessionRecord[]>([]);

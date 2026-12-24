@@ -442,6 +442,8 @@ export const financeCommEn = {
       emptyTitle: 'You are all caught up. No notifications yet.',
       unreadCountLabel: 'unread',
       loadError: 'Unable to load notifications right now.',
+      viewAll: 'View all notifications',
+      closeLabel: 'Close notifications',
     },
   },
 };
@@ -892,6 +894,8 @@ export const financeCommNe: FinanceCommDictionary = {
       emptyTitle: 'तपाईंको सबै सूचना पढिसकिएको छ।',
       unreadCountLabel: 'नपढिएका',
       loadError: 'अहिले सूचना केन्द्र लोड गर्न सकिएन।',
+      viewAll: 'सबै सूचनाहरू हेर्नुहोस्',
+      closeLabel: 'सूचनाहरू बन्द गर्नुहोस्',
     },
   },
 };

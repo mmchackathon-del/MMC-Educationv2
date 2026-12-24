@@ -142,6 +142,7 @@ export function SuperAdminDashboard() {
         title={workspaceT.dashboards.quickActionsTitle}
         items={[
           { label: workspaceT.dashboards.actions.manageInstitutions, to: '/dashboard/institutions' },
+          { label: language === 'ne' ? 'विद्यार्थी प्रमाणीकरण अनुरोध' : 'Student Requests', to: '/dashboard/academics?tab=enrollments' },
           { label: workspaceT.dashboards.actions.manageUsers, to: '/dashboard/users' },
           { label: workspaceT.dashboards.actions.viewRoles, to: '/dashboard/roles' },
           { label: workspaceT.dashboards.actions.openSettings, to: '/dashboard/settings' },

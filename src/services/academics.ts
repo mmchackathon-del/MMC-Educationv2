@@ -284,18 +284,33 @@ export async function fetchAdmissionApplications(
   institutionId: string
 ): Promise<AdmissionApplicationRecord[]> {
   if (!supabase) return [];
-  const { data, error } = await supabase
+  const res = await supabase
     .from('admission_applications')
     .select(
-      'id, institution_id, session_id, applicant_name, date_of_birth, gender, guardian_name, guardian_phone, guardian_email, target_class_id, previous_school, address, status, student_user_id, notes, created_at'
+      'id, institution_id, session_id, applicant_name, date_of_birth, gender, guardian_name, guardian_phone, guardian_email, target_class_id, previous_school, address, status, student_user_id, notes, reviewed_by, reviewed_at, decision_notes, created_at'
     )
     .eq('institution_id', institutionId)
     .order('created_at', { ascending: false })
     .limit(200);
-  if (error) {
-    throw new Error('Failed to load admission applications.');
+  if (!res.error) {
+    return (res.data ?? []) as AdmissionApplicationRecord[];
   }
-  return (data ?? []) as AdmissionApplicationRecord[];
+  const code = String((res.error as { code?: string }).code ?? '').toUpperCase();
+  if (code === '42703' || code === 'PGRST204') {
+    const legacy = await supabase
+      .from('admission_applications')
+      .select(
+        'id, institution_id, session_id, applicant_name, date_of_birth, gender, guardian_name, guardian_phone, guardian_email, target_class_id, previous_school, address, status, student_user_id, notes, created_at'
+      )
+      .eq('institution_id', institutionId)
+      .order('created_at', { ascending: false })
+      .limit(200);
+    if (legacy.error) {
+      throw new Error('Failed to load admission applications.');
+    }
+    return (legacy.data ?? []) as AdmissionApplicationRecord[];
+  }
+  throw new Error('Failed to load admission applications.');
 }
 
 /**
